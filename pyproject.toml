@@ -24,6 +24,7 @@ dependencies = [
     "mujoco>=3.16.0",
     "opencv-python>=5.1.0.95",
     "screeninfo>=0.8.1",
+    "softcam-windows; sys_platform == 'win32' and python_version == '3.14'",
 ]
 
 [project.scripts]
@@ -36,6 +37,9 @@ package-mode = false
 # uv : projet applicatif
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+softcam-windows = { url = "https://github.com/MJCClaix/robot-binaries/releases/download/v0.1.0/softcam_windows-0.1.0-cp314-cp314-win_amd64.whl" }
 
 [dependency-groups]
 dev = [
