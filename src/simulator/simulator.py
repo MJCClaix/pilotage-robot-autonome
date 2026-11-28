@@ -1,11 +1,10 @@
 import json
 import time
 
-import mujoco.viewer
 import cv2
-import pyvirtualcam
+import mujoco.viewer
+import softcam
 from pydantic.dataclasses import dataclass
-from screeninfo import screeninfo
 
 from simulator.paths import (
     robot_specs_file_path,
@@ -17,6 +16,11 @@ from simulator.robots.robot_2026.robot2026 import Robot2026
 from simulator.scenes.scene_model import SceneModel
 from simulator.specs.robot_specs import RobotSpecs
 from simulator.specs.scene_parameters import SceneParameters
+
+# Résolution et fréquence de la caméra virtuelle softcam (Full HD)
+CAMERA_WIDTH = 1920
+CAMERA_HEIGHT = 1080
+CAMERA_FPS = 30
 
 
 @dataclass
@@ -36,13 +40,11 @@ def load_resources() -> SimulatorResources:
 
 
 def configure_camera_renderer(sim_spec: mujoco.MjSpec) -> tuple[int, int]:
-    width_camera = screeninfo.get_monitors()[0].width
-    height_camera = round(1080 / 1920 * width_camera)
+    """ Configure le rendu de la caméra du robot en Full HD, dimensions attendues par la caméra virtuelle"""
+    sim_spec.visual.global_.offwidth = CAMERA_WIDTH
+    sim_spec.visual.global_.offheight = CAMERA_HEIGHT
 
-    sim_spec.visual.global_.offwidth = width_camera
-    sim_spec.visual.global_.offheight = height_camera
-
-    return width_camera, height_camera
+    return CAMERA_WIDTH, CAMERA_HEIGHT
 
 
 def configure_collisions(model: mujoco.MjModel):
@@ -82,10 +84,10 @@ def main():
 
     configure_collisions(sim_model)
 
-    try:
-        with pyvirtualcam.Camera(width=1920, height=1080, fps=30) as camera,  mujoco.viewer.launch_passive(sim_model, sim_data) as viewer:
-            print(f"Caméra active : {camera.device}")
+    camera = softcam.camera(CAMERA_WIDTH, CAMERA_HEIGHT, CAMERA_FPS)
 
+    try:
+        with mujoco.viewer.launch_passive(sim_model, sim_data) as viewer:
             start_time = time.time()
 
             while viewer.is_running():
@@ -105,15 +107,9 @@ def main():
                 renderer.update_scene(sim_data, camera="camera")
                 image = renderer.render()
 
-                camera.send(cv2.resize(image, (1920, 1080)))
-                camera.sleep_until_next_frame()
-
-                # Affichage de l'image avec OpenCV
-                cv2.imshow(
-                    "Camera robot",
-                    cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
-                )
-                cv2.waitKey(1)
+                # softcam attend une image BGR de la taille exacte de la caméra
+                image_bgr = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+                camera.send_frame(image_bgr)
 
                 # Synchronisation du viewer 3D
                 viewer.sync()
@@ -125,7 +121,7 @@ def main():
 
     finally:
         renderer.close()
-        cv2.destroyAllWindows()
+        camera.delete()
 
 if __name__ == "__main__":
     main()
