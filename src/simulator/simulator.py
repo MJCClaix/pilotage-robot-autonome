@@ -64,7 +64,7 @@ def configure_collisions(model: mujoco.MjModel):
             model.geom_group[geom_id] = 3
 
 
-def build_simulator_model(simulator_resources: SimulatorResources) -> tuple[mujoco.MjSpec, mujoco.MjModel, mujoco.MjData]:
+def build_simulator_model(simulator_resources: SimulatorResources) -> tuple[mujoco.MjModel, mujoco.MjData]:
     sim_spec = mujoco.MjSpec()
 
     configure_camera_renderer(sim_spec)
@@ -76,7 +76,7 @@ def build_simulator_model(simulator_resources: SimulatorResources) -> tuple[mujo
 
     sim_model, sim_data = scene.compile()
 
-    return sim_spec, sim_model, sim_data
+    return sim_model, sim_data
 
 
 def camera_loop(sim_model: mujoco.MjModel, sim_data: mujoco.MjData, lock: threading.Lock, stop_event: threading.Event) -> None:
@@ -120,7 +120,7 @@ def camera_loop(sim_model: mujoco.MjModel, sim_data: mujoco.MjData, lock: thread
 def main():
     simulator_resources = load_resources()
 
-    sim_spec, sim_model, sim_data = build_simulator_model(simulator_resources)
+    sim_model, sim_data = build_simulator_model(simulator_resources)
 
     configure_collisions(sim_model)
 
