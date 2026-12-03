@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Système de pilotage du robot du club de robotique de claix pour la participation a Erobot senior."
 requires-python = ">=3.13"
 authors = [
-    { name = "Your Name", email = "you@example.com" }
+    { name = "Fort Timéo", email = "fort.timeo38@gmail.com" }
 ]
 
 dependencies = [
@@ -30,16 +30,12 @@ dependencies = [
 [project.scripts]
 robot-autonome = "src.main:main"
 
-# Poetry : ne pas installer le projet lui-même
-[tool.poetry]
-package-mode = false
-
 # uv : projet applicatif
 [tool.uv]
 package = false
 
 [tool.uv.sources]
-softcam-windows = { url = "https://github.com/MJCClaix/robot-binaries/releases/download/v0.1.0/softcam_windows-0.1.0-cp314-cp314-win_amd64.whl" }
+softcam-windows = { url = "https://github.com/MJCClaix/robot-binaries/releases/download/v0.2.0/softcam_windows-0.1.0-cp314-cp314-win_amd64.whl" }
 
 [dependency-groups]
 dev = [
