@@ -32,6 +32,7 @@ htmlcov/
 
 # Logs
 *.log
+MUJOCO_LOG.TXT
 
 # Gestionnaires de dépendances
 # UV (moderne)
@@ -40,3 +41,5 @@ uv.lock
 # poetry.lock
 # poetry.toml
 /dump.rdb
+
+*.zip
