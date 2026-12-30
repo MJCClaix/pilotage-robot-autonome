@@ -2,6 +2,8 @@ import copy
 import time
 from typing import Optional, override
 
+from loguru import logger
+
 from ..robot_process import RobotProcess, SharedResources, ProcessConfig
 from src.utils import AllCommandBuffers, ProcessNames, CommandBuffer, Command
 
@@ -18,6 +20,8 @@ class RCControlProcess(RobotProcess):
         self._buffer_start_time = time.time()
         self._previous_buffers: Optional[AllCommandBuffers] = None
         self._current_buffers: Optional[AllCommandBuffers] = None
+
+        self.previous_command: Command = Command(0, 0, 0)
 
     @property
     def previous_buffers(self) -> AllCommandBuffers:
@@ -89,6 +93,11 @@ class RCControlProcess(RobotProcess):
             self._buffer_start_time = time.time()
             self.previous_buffers = self.current_buffers.copy(use_deepcopy=True)
 
+    def _send_command(self, commands: Command) -> None:
+        if commands != self.previous_command:
+            self.driver.send_command(commands)
+            self.previous_command = commands
+
     @override
     def stop(self) -> None:
         self.shared.stop_event.set()
@@ -106,7 +115,7 @@ class RCControlProcess(RobotProcess):
                 break
 
             if not self.driver.has_target():
-                running = self.driver.send_command(Command(0, 0, 0))
+                self._send_command(Command(0, 0, 0))
                 continue
 
             self._update_buffers()
@@ -125,10 +134,4 @@ class RCControlProcess(RobotProcess):
                 if self.current_buffers and len(self.current_buffers.rotate) > 0 else 0
             )
 
-            running = self.driver.send_command(
-                Command(
-                    rotate=rotate_command,
-                    forward=forward_command,
-                    translate=translate_command,
-                ),
-            )
+            self._send_command(Command(rotate=rotate_command, forward=forward_command, translate=translate_command))
