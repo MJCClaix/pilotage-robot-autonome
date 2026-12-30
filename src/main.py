@@ -80,9 +80,7 @@ def main() -> None:
         stop_event=stop_event,
         process_exit_code=process_exit_code,
         command_buffers=command_buffers,
-        shared_sim_points=manager.list(),
         command_buffers_lock=mp.Lock(),
-        shared_sim_points_lock=mp.Lock(),
     )
 
     process_config = ProcessConfig(

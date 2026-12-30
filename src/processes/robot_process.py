@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from multiprocessing import Process
-from multiprocessing.managers import ValueProxy, ListProxy, DictProxy
+from multiprocessing.managers import ValueProxy, DictProxy
 from multiprocessing.synchronize import Lock as MpLock, Event as MpEvent
 from pathlib import Path
 from typing import Optional, cast
@@ -10,7 +10,7 @@ from loguru import logger
 
 from src.config_manager import Config
 from src.drivers import Driver
-from src.utils import CommandBufferItem, SimPoint, ProcessNames, LoggerUtils
+from src.utils import CommandBufferItem, ProcessNames, LoggerUtils
 
 
 @dataclass(frozen=True)
@@ -26,9 +26,7 @@ class SharedResources:
     stop_event: MpEvent
     process_exit_code: ValueProxy[int]
     command_buffers: DictProxy[str, list[CommandBufferItem]]
-    shared_sim_points: ListProxy[SimPoint]
     command_buffers_lock: MpLock
-    shared_sim_points_lock: MpLock
 
 
 class RobotProcess(Process, ABC):

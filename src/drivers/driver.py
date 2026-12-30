@@ -5,11 +5,11 @@ from loguru import logger
 from redis import StrictRedis
 
 from src.config_manager import Config
-from src.utils import ProcessNames, Position, Command, SimPoint
+from src.utils import ProcessNames, Position, Command
 
 
 class Driver(ABC):
-    """Classe abstraite pour gérer la communication avec le robot/simulateur.
+    """Classe abstraite pour gérer la communication avec le robot.
 
     Les méthodes disponibles dépendent du processus appelant (trajectory ou RC control).
     Les méthodes conditionnelles sont assignées dans __init__ ; appeler une méthode
@@ -26,8 +26,6 @@ class Driver(ABC):
         match process_name:
             case ProcessNames.RC_CONTROL:
                 self.send_command = self._send_command
-                self.add_sim_point = self._add_sim_point
-                self.add_all_sim_points = self._add_all_sim_points
             case ProcessNames.TRAJECTORY_CALCULATOR:
                 self.get_robot_position = self._get_robot_position
                 self.get_target_position = self._get_target_position
@@ -36,7 +34,7 @@ class Driver(ABC):
         """Récupère la position cible depuis Redis.
 
         Returns:
-            Position avec x, y, direction (peut contenir None si cible non définie).
+            Position cible (x, y, direction), ou None si elle est absente ou incomplète.
         """
         raw_x = cast(Optional[str], self.redis.get("target_x"))
         raw_y = cast(Optional[str], self.redis.get("target_y"))
@@ -60,7 +58,14 @@ class Driver(ABC):
         ...
 
     def _get_robot_position(self) -> Position:
-        """Récupère la position courante du robot depuis Redis."""
+        """Récupère la position courante du robot depuis Redis.
+
+        Returns:
+            Position courante (x, y, direction).
+
+        Raises:
+            ValueError: Si une des clés de position est absente de Redis.
+        """
         raw_x = cast(Optional[str], self.redis.get("robot_x"))
         raw_y = cast(Optional[str], self.redis.get("robot_y"))
         raw_direction = cast(Optional[str], self.redis.get("robot_direction"))
@@ -71,17 +76,9 @@ class Driver(ABC):
         return Position(x=float(cast(str, raw_x)), y=float(cast(str, raw_y)), direction=float(cast(str, raw_direction)))
 
     def stop(self) -> None:
-        """Arrête le driver : flush Redis et ferme la connexion."""
+        """Arrête le driver : ferme la connexion Redis."""
         self.redis.close()
 
     def has_target(self) -> bool:
         """Vérifie si une cible est définie et accessible."""
         return self._get_target_position() is not None
-
-    def _add_sim_point(self, point: SimPoint) -> None:
-        """Ajoute un point de debug au simulateur (no-op par défaut)."""
-        ...
-
-    def _add_all_sim_points(self, points: list[SimPoint]) -> None:
-        """Ajoute plusieurs points de debug au simulateur (no-op par défaut)."""
-        ...

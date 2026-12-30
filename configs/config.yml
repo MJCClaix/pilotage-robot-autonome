@@ -21,16 +21,6 @@ protocols:
     host: "192.168.1.3"
     port: 80
 
-  sim:
-    tick_rate: 60
-    start_position:
-      x: 500
-      y: 400
-      direction: -90
-    window:
-      width: 1300
-      height: 700
-
 movement_coeff:
   forward: 0.2
   translate: 0.2
@@ -47,5 +37,5 @@ utils:
 
 others:
   previous_position_buffer_len: 5
-  # Intervalle du contrôleur RC en secondes : doit correspondre au time.sleep dans rc_control_process
+  # Pause entre deux itérations de la boucle de RCControlProcess (en secondes)
   rc_control_dt: 0.01

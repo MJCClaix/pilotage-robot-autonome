@@ -4,7 +4,7 @@ from typing import override
 from loguru import logger
 from numba import njit
 
-from src.utils import Position, AllCommandBuffers, CommandBuffer, CommandBufferItem, SimPoint, Color
+from src.utils import Position, AllCommandBuffers, CommandBuffer, CommandBufferItem
 from ..trajectory_strategy import TrajectoryStrategy
 
 DEBUG = False
@@ -65,7 +65,7 @@ def compute_trajectory_core(
         forward_scale: float,
         translate_scale: float,
 ) -> tuple[float, float, float, float, float, float, float, float, float, float]:
-    """Noyau de calcul Numba (JIT) pour generate_trajectory.
+    """Noyau de calcul compilé (numba) pour la stratégie ForwardAndTranslate.
 
     Calcule les vitesses, durées et deltas de dérive d'inertie pour les axes forward et translate.
 
@@ -119,15 +119,6 @@ class ForwardAndTranslate(TrajectoryStrategy):
     et les exécute simultanément pour un mouvement plus naturel et rapide.
     """
 
-    def __init__(self, config) -> None:
-        super().__init__(config)
-        self._sim_points: list[SimPoint] = []
-
-    @property
-    def sim_points(self) -> list[SimPoint]:
-        """Points de debug pour l'affichage dans le simulateur."""
-        return self._sim_points
-
     @override
     def compute(
         self,
@@ -144,9 +135,6 @@ class ForwardAndTranslate(TrajectoryStrategy):
 
         x_mesure = measured_position.x
         y_mesure = measured_position.y
-
-        # Reset des points de debug
-        self._sim_points = []
 
         current_time = time.time()
         dt = current_time - self.previous_time
@@ -177,18 +165,6 @@ class ForwardAndTranslate(TrajectoryStrategy):
             float(self.config.movement_coeff.forward),
             float(self.config.movement_coeff.translate),
         )
-
-        # Ajout d'un point de debug pour l'inertie
-        self._sim_points.append(SimPoint(
-            name="target_point",
-            position=Position(
-                x=target_position.x,
-                y=target_position.y,
-                direction=0,
-            ),
-            color=Color(red=255, green=0, blue=0),
-            radius=8,
-        ))
 
         # Construction des buffers simultanément (mouvement mixte)
         if x_inertia_drift_delta > 0 or True:

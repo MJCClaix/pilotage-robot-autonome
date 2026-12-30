@@ -60,23 +60,6 @@ class Position(DataClassUtils):
 
 
 @dataclass(frozen=True)
-class Color(DataClassUtils):
-    """Couleur RGB pour l'affichage dans le simulateur."""
-    red: int
-    green: int
-    blue: int
-
-
-@dataclass(frozen=True)
-class SimPoint(DataClassUtils):
-    """Point de debug affiché dans la fenêtre du simulateur."""
-    name: str
-    position: Position
-    color: Color
-    radius: int
-
-
-@dataclass(frozen=True)
 class PreviousPosition:
     """Position précédente avec timestamp pour calcul de vitesse."""
     position: Position

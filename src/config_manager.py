@@ -36,33 +36,12 @@ class WifiConfig(BaseModel):
     port: int
 
 
-class SimWindowConfig(BaseModel):
-    """Configuration de la fenêtre du simulateur."""
-    width: int
-    height: int
-
-
-class SimStartPositionConfig(BaseModel):
-    """Position de départ du robot dans le simulateur."""
-    x: float
-    y: float
-    direction: float
-
-
-class SimConfig(BaseModel):
-    """Configuration complète du simulateur Pygame."""
-    window: SimWindowConfig
-    tick_rate: int = 60
-    start_position: SimStartPositionConfig
-
-
 class ProtocolsConfig(BaseModel):
     """Configuration de tous les protocoles de communication disponibles."""
     serial: SerialConfig
     i2c: I2CConfig
     bluetooth: BluetoothConfig
     wifi: WifiConfig
-    sim: SimConfig
 
 
 class MovementCoeffConfig(BaseModel):
@@ -92,7 +71,7 @@ class UtilsConfig(BaseModel):
 class OthersConfig(BaseModel):
     """Paramètres divers du système."""
     previous_position_buffer_len: int
-    # Intervalle entre deux ticks du contrôleur RC (doit correspondre au time.sleep dans rc_control_process)
+    # Pause entre deux itérations de la boucle de RCControlProcess (en secondes)
     rc_control_dt: float = 0.01
 
 

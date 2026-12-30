@@ -8,7 +8,7 @@ class TrajectoryStrategies(Enum):
     """Énumération des stratégies de trajectoire disponibles."""
     value: type[TrajectoryStrategy]
 
-    # Stratégie classique : calcul d'avance et translation indépendants
+    # Stratégie classique : rotation vers la cible, puis avance
     TURN_THEN_MOVE = TurnThenMoveStrategy
 
     # Stratégie moderne : mouvement mixte simultané

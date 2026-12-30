@@ -10,7 +10,7 @@ class RCControlProcess(RobotProcess):
     """Processus d'exécution des commandes sur le robot.
 
     Lit les buffers de commandes, extrait la consigne courante et l'applique
-    au robot via le driver. Écrit la position mise à jour dans le système.
+    au robot via le driver, à la cadence définie par ``others.rc_control_dt``.
     """
 
     def __init__(self, shared: SharedResources, config: ProcessConfig) -> None:
@@ -100,10 +100,7 @@ class RCControlProcess(RobotProcess):
         running = self.driver.send_command(Command(0, 0, 0))
 
         while not self.shared.stop_event.is_set():
-            with self.shared.shared_sim_points_lock:
-                sim_points = copy.deepcopy(list(self.shared.shared_sim_points))
-
-            self.driver.add_all_sim_points(sim_points)
+            time.sleep(self.config.others.rc_control_dt)
 
             if not running:
                 break

@@ -9,13 +9,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Python 3.13 autonomous robot control system for a robotics club. Supports both a Pygame-based simulator and real hardware via serial/I2C. Uses UV as the package manager.
+Python 3.13 autonomous robot control system for a robotics club. Drives real hardware over Wi-Fi, Bluetooth, serial or I2C. Uses UV as the package manager.
 
 ## Commands
 
 ```bash
 # Run the project
-uv run robot-autonome
+uv run python -m src.main
+
+# Calibrate movement coefficients (moves the real robot)
+uv run python -m src.motor_calibration_scales
 
 # Type-check
 uv run mypy src/
@@ -95,58 +98,80 @@ Agents are parallelizable or perform subtasks completely different from the main
 
 ## Architecture
 
-The system runs three coordinated processes managed by `main.py`:
+`src/main.py` spawns and coordinates two processes, both subclasses of `RobotProcess`:
 
-1. **Trajectory Calculator** (`trajectoryCalculator.py`) — Computes movement commands to reach a target position. Uses Numba JIT-compiled core math for performance. Reads robot pose from Redis, writes timed command buffers (forward/translate/rotate axes).
+1. **Trajectory Calculator** (`TrajectoryCalculatorProcess`) — Reads the robot pose and the target from Redis, then computes timed command buffers (forward/translate/rotate axes) with the selected trajectory strategy.
 
-2. **RC Control** (`rcControl.py`) — Executes commands on either the simulator or hardware. Writes updated robot position back to Redis, closing the control loop.
+2. **RC Control** (`RCControlProcess`) — Reads the command buffers, extracts the currently active command for each axis and sends it to the robot through the driver, pausing `others.rc_control_dt` seconds between iterations.
 
-3. **Logger process** — Aggregates log messages from all processes via a multiprocessing Queue.
+**Data flow**: Redis (pose + target) → Trajectory Calculator → `AllCommandBuffers` → RC Control → Driver → Robot
 
-**Data flow**: Target position → Trajectory Calculator → `AllCommandBuffers` → RC Control → Robot/Simulator → Redis (pose) → Trajectory Calculator
+### Redis Keys
+
+This project only **reads** the pose and the target; an external program must write them:
+- `robot_x`, `robot_y`, `robot_direction` — current robot pose
+- `target_x`, `target_y`, `target_direction` — target position
+
+Without a complete target, RC Control sends zero commands. Without a complete pose, no trajectory is computed. `main.py` flushes the Redis database on shutdown.
 
 ### IPC & Shared State
 
-`main.py` creates shared structures via `mp.Manager()`:
-- `DictProxy` for robot pose (Redis-backed too)
-- `Queue` for log messages
-- `Lock` for synchronization
+`main.py` creates the structures grouped in the `SharedResources` dataclass:
+- `command_buffers` — `mp.Manager().dict()` holding the `AllCommandBuffers` content, protected by `command_buffers_lock`
+- `stop_event` — `mp.Event` requesting a clean stop of both processes
+- `process_exit_code` — `mp.Manager().Value` reporting a crash to the main process
 
-Redis also serves as a secondary pose store for cross-process access.
+### Drivers
 
-### Environment Abstraction
+The abstract class `Driver` handles Redis access and declares `_send_command`, implemented by each driver. The `Drivers` enum lists the available ones:
+- **SERIAL** — `SerialDriver`, UART/USB via pyserial
+- **I2C** — `I2CDriver`, via smbus2 (not available on Windows)
+- **BLUETOOTH** — `BluetoothDriver`, BLE via bleak
+- **WIFI** — `WifiDriver`, TCP socket
 
-`EnvHandler` enum (in `utils/utils.py`) switches behavior across three modes:
-- **SIM** — Pygame simulator (`simulateur.py`)
-- **SERIAL** — Real hardware via pyserial
-- **I2C** — Not yet implemented
+Public methods depend on the calling process: `send_command` only exists for RC Control, `get_robot_position` and `get_target_position` only for the Trajectory Calculator.
 
-Handlers use Python `singledispatch` for polymorphic dispatch: `TargetHandler`, `RobotPosHandler`, `ControlHandler` each have environment-specific implementations.
+### Trajectory Strategies
+
+Each strategy subclasses `TrajectoryStrategy` and implements `compute()`, with its core math JIT-compiled by Numba. The `TrajectoryStrategies` enum lists them:
+- **TURN_THEN_MOVE** — `TurnThenMoveStrategy`, rotates towards the target, then moves forward
+- **FORWARD_AND_TRANSLATE** — `ForwardAndTranslate`, moves forward and sideways at the same time, without rotating
+
+The driver and the strategy are selected by the `driver_class` and `trajectory_strategy_class` constants at the top of `src/main.py`.
 
 ### Key Files
 
 | File | Role |
 |------|------|
-| `main.py` | Entry point; spawns and coordinates the three processes |
-| `simulateur.py` | Pygame simulator with physics and rendering |
-| `trajectoryCalculator.py` | Trajectory generation with Numba JIT |
-| `rcControl.py` | Command execution layer |
-| `utils/utils.py` | Core dataclasses, logging, polymorphic handlers, Redis integration |
-| `utils/config_manager.py` | Pydantic-validated YAML config loader |
-| `config.yml` | Runtime config (Redis, serial port, sim window, physics coefficients) |
+| `src/main.py` | Entry point; configures logging, spawns and coordinates the processes |
+| `src/motor_calibration_scales.py` | Script measuring the movement coefficients on the real robot |
+| `src/processes/robot_process.py` | `RobotProcess` base class, `SharedResources`, `ProcessConfig` |
+| `src/processes/process_classes/` | `TrajectoryCalculatorProcess` and `RCControlProcess` |
+| `src/drivers/driver.py` | `Driver` base class and Redis access |
+| `src/drivers/driver_classes/` | One file per communication driver |
+| `src/trajectories/trajectory_strategy.py` | `TrajectoryStrategy` base class and `StrategyConfig` |
+| `src/trajectories/strategy_classes/` | One file per trajectory strategy |
+| `src/utils.py` | Core dataclasses, logging helpers |
+| `src/config_manager.py` | Pydantic-validated YAML config loader |
+| `configs/config.yml` | Runtime config |
 
 ### Core Data Structures
 
-Defined in `utils/utils.py`, all frozen dataclasses:
+Defined in `src/utils.py`, all frozen dataclasses:
 
 ```python
 Position(x, y, direction)
+PreviousPosition(position, timestamp)
 Command(forward, translate, rotate)
 CommandBufferItem(finish_time, command)
 AllCommandBuffers(forward, translate, rotate)
-Observation(robot_position, target_point)
+Observation(robot_position, target_position)
 ```
 
-### Configuration (`config.yml`)
+### Logging
 
-Key sections: `redis`, `serial`, `sim` (window size, tick rate, start position), `movement_coeff` (physics coefficients per axis), `inertie_factor` (damping), `utils.logger`, `others` (position buffer length).
+Logging uses loguru, configured in `src/main.py`: `INFO` and above in `logs/latest.log`, `DEBUG` and above on stdout.
+
+### Configuration (`configs/config.yml`)
+
+Key sections: `redis`, `protocols` (`serial`, `i2c`, `bluetooth`, `wifi`), `movement_coeff` (scale coefficients per axis), `inertia_factor` (inertia per axis, 0.0 to 1.0), `utils.logger`, `others` (position buffer length, RC loop pause).

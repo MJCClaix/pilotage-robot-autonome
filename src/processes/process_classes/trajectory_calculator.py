@@ -7,7 +7,7 @@ from loguru import logger
 from src.utils import LoggerUtils
 from ..robot_process import RobotProcess, SharedResources, ProcessConfig
 from src.trajectories import TrajectoryStrategy, StrategyConfig
-from src.utils import PreviousPosition, Position, SimPoint, ProcessNames, AllCommandBuffers
+from src.utils import PreviousPosition, Position, ProcessNames, AllCommandBuffers
 
 
 class TrajectoryCalculatorProcess(RobotProcess):
@@ -22,7 +22,6 @@ class TrajectoryCalculatorProcess(RobotProcess):
         self._position_history: Optional[deque[PreviousPosition]] = None
         self._robot_position: Optional[Position] = None
         self._current_time = time.time()
-        self._sim_points: list[SimPoint] = []
         self._strategy_class = strategy_class
         self._strategy: Optional[TrajectoryStrategy] = None
 
@@ -97,18 +96,12 @@ class TrajectoryCalculatorProcess(RobotProcess):
             dt_mesure: float,
     ) -> AllCommandBuffers:
         """Calcule les buffers de commandes via la stratégie configurée."""
-        command_buffers = self.strategy.compute(
+        return self.strategy.compute(
             target_position=target_position,
             robot_position=self.robot_position,
             measured_position=measured_position,
             dt_mesure=dt_mesure,
         )
-
-        # Si la stratégie fournit des points de debug (cas MixedMovementStrategy)
-        if hasattr(self.strategy, 'sim_points'):
-            self._sim_points.extend(self.strategy.sim_points)
-
-        return command_buffers
 
     @override
     def stop(self) -> None:
@@ -120,7 +113,6 @@ class TrajectoryCalculatorProcess(RobotProcess):
         while not self.shared.stop_event.is_set():
             time.sleep(0.02)
 
-            self._sim_points = []
             self._current_time = time.time()
 
             target_position = self.driver.get_target_position()
@@ -143,6 +135,3 @@ class TrajectoryCalculatorProcess(RobotProcess):
             self.position_history.append(PreviousPosition(position=self.robot_position, timestamp=self._current_time))
 
             self._update_command_buffers(command_buffers)
-
-            with self.shared.shared_sim_points_lock:
-                self.shared.shared_sim_points[:] = self._sim_points.copy()
