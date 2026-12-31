@@ -22,9 +22,9 @@ protocols:
     port: 80
 
 movement_coeff:
-  forward: 0.596
-  translate: 0.609
-  rotate: 2.886
+  forward: 0.5
+  translate: 0.5
+  rotate: 2.1
 
 utils:
   logger:
