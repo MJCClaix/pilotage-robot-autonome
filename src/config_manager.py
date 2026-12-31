@@ -51,16 +51,6 @@ class MovementCoeffConfig(BaseModel):
     rotate: float = 1.0
 
 
-class LoggerConfig(BaseModel):
-    """Configuration du logger."""
-    log_freq: float = 0.5
-
-
-class UtilsConfig(BaseModel):
-    """Configuration des utilitaires."""
-    logger: LoggerConfig
-
-
 class OthersConfig(BaseModel):
     """Paramètres divers du système."""
     # Pause entre deux itérations de la boucle de RCControlProcess (en secondes)
@@ -72,7 +62,6 @@ class Config(BaseModel):
     redis: RedisConfig
     protocols: ProtocolsConfig
     movement_coeff: MovementCoeffConfig
-    utils: UtilsConfig
     others: OthersConfig
 
     @classmethod

@@ -175,4 +175,4 @@ Logging uses loguru, configured in `src/main.py`: `INFO` and above in `logs/late
 
 ### Configuration (`configs/config.yml`)
 
-Key sections: `redis`, `protocols` (`serial`, `i2c`, `bluetooth`, `wifi`), `movement_coeff` (scale coefficients per axis), `utils.logger`, `others` (RC loop pause).
+Key sections: `redis`, `protocols` (`serial`, `i2c`, `bluetooth`, `wifi`), `movement_coeff` (scale coefficients per axis), `others` (RC loop pause).

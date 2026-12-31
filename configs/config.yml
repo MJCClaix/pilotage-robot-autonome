@@ -26,10 +26,6 @@ movement_coeff:
   translate: 0.5
   rotate: 2.1
 
-utils:
-  logger:
-    log_freq: 0.5
-
 others:
   # Pause entre deux itérations de la boucle de RCControlProcess (en secondes)
   rc_control_dt: 0.01
