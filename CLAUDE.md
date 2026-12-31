@@ -137,6 +137,8 @@ Each strategy subclasses `TrajectoryStrategy` and implements `compute()`, with i
 - **TURN_THEN_MOVE** — `TurnThenMoveStrategy`, rotates towards the target, then moves forward
 - **FORWARD_AND_TRANSLATE** — `ForwardAndTranslate`, moves forward and sideways at the same time, without rotating
 
+In both, the Numba core (`compute_trajectory_core`) plans a move at maximum speed followed by a linear slowdown near the target, discretized into `SLOWDOWN_STEPS` buffer items. The slowdown settings are constants at the top of each strategy file.
+
 The driver and the strategy are selected by the `driver_class` and `trajectory_strategy_class` constants at the top of `src/main.py`.
 
 ### Key Files

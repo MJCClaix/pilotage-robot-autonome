@@ -1,8 +1,9 @@
-import time
 from math import sqrt, pi, atan2
 from typing import override
 
+import numpy as np
 from numba import njit
+from numpy.typing import NDArray
 
 from src.utils import Position, AllCommandBuffers, CommandBuffer, CommandBufferItem
 from ..trajectory_strategy import TrajectoryStrategy
@@ -10,12 +11,18 @@ from ..trajectory_strategy import TrajectoryStrategy
 DEBUG = False
 
 MAX_FORWARD_SPEED: float = 5.0
-MAX_ROTATE_SPEED: float = 5.0
+MAX_ROTATE_SPEED: float = 100.0
+
+# Distance à la cible à partir de laquelle l'avance ralentit
+SLOWDOWN_DISTANCE: float = 50.0
+# Écart angulaire (en degrés) à partir duquel la rotation ralentit
+SLOWDOWN_ANGLE: float = 30.0
+# Nombre de consignes décroissantes dans la zone de ralentissement
+SLOWDOWN_STEPS: int = 10
 
 
 @njit(cache=True, fastmath=True)
 def compute_trajectory_core(
-    dt: float,
     x_target: float,
     y_target: float,
     x_position: float,
@@ -23,19 +30,26 @@ def compute_trajectory_core(
     current_direction_deg: float,
     rotate_scale: float,
     forward_scale: float,
-) -> tuple[float, float, float, float, float, float, float]:
+) -> tuple[
+    float, float, float,
+    NDArray[np.float64], NDArray[np.float64],
+    NDArray[np.float64], NDArray[np.float64],
+    float,
+]:
     """Noyau de calcul compilé (numba) pour la stratégie TurnThenMove.
 
     Regroupe plusieurs petits calculs pour réduire l'overhead d'appel et laisser
-    numba optimiser un bloc plus gros.
+    numba optimiser un bloc plus gros. La rotation puis l'avance se font à vitesse
+    maximale, puis ralentissent à l'approche de l'objectif.
 
     Retour (dans l'ordre) :
     - target_distance        : distance euclidienne jusqu'à la cible
     - target_direction       : angle vers la cible (radians)
     - delta_angle            : écart angulaire à corriger (radians)
-    - current_time_rotate    : durée estimée de la phase de rotation (secondes)
-    - forward_command_speed  : vitesse de consigne pour l'avance
-    - current_time_forward   : durée totale rotation + avance (secondes)
+    - rotate_finish_times    : temps de fin de chaque consigne de rotation (secondes)
+    - rotate_commands        : consignes de rotation successives (sans le signe)
+    - forward_finish_times   : temps de fin de chaque consigne d'avance, rotation comprise (secondes)
+    - forward_commands       : consignes d'avance successives
     - angle_sign                   : signe de delta_angle (+1 / -1 / 0)
     """
 
@@ -53,26 +67,42 @@ def compute_trajectory_core(
     abs_delta_angle = abs(delta_angle)
     angle_sign = delta_angle / abs_delta_angle if abs_delta_angle > 1e-6 else 0.0
 
-    # 3) Durée de rotation
-    current_time_rotate = 0.0
+    # Pour chaque phase :
+    # - command_speed : consigne linéaire en fonction de la distance, bornée à la vitesse maximale
+    # - cruise_time   : temps passé à vitesse maximale avant la zone de ralentissement
+    # - step_time     : durée d'une consigne, pour que leur somme parcoure exactement la distance restante
+    # La décroissance est ensuite discrétisée (la première consigne couvre aussi la vitesse maximale).
+    steps = np.arange(SLOWDOWN_STEPS, dtype=np.float64)
+
+    # 3) Rotation
+    rotate_finish_times = np.zeros(SLOWDOWN_STEPS)
+    rotate_commands = np.zeros(SLOWDOWN_STEPS)
     deg = abs(delta_angle) * 180.0 / pi
     if deg > 5:
-        current_time_rotate = deg * rotate_scale / 100.0 if deg > 1.0 else 0.0
+        command_speed = MAX_ROTATE_SPEED * min(1.0, deg / SLOWDOWN_ANGLE)
+        cruise_time = max(0.0, deg - SLOWDOWN_ANGLE) * rotate_scale / MAX_ROTATE_SPEED
+        step_time = 2 * SLOWDOWN_ANGLE * rotate_scale / (MAX_ROTATE_SPEED * (SLOWDOWN_STEPS + 1))
+        rotate_finish_times = cruise_time + step_time * (steps + 1)
+        rotate_commands = command_speed * (1 - steps / SLOWDOWN_STEPS)
 
-    # 4) Durée d'avance
-    forward_command_speed = 0
-    current_time_forward = current_time_rotate
+    # 4) Avance, après la rotation
+    forward_finish_times = np.zeros(SLOWDOWN_STEPS)
+    forward_commands = np.zeros(SLOWDOWN_STEPS)
     if target_distance >= 10:
-        forward_command_speed = min(MAX_FORWARD_SPEED, max(abs(target_distance), 1e-4) * forward_scale / max(dt, 1e-4))
-        current_time_forward = current_time_rotate + target_distance / forward_command_speed * forward_scale
+        command_speed = MAX_FORWARD_SPEED * min(1.0, target_distance / SLOWDOWN_DISTANCE)
+        cruise_time = max(0.0, target_distance - SLOWDOWN_DISTANCE) * forward_scale / MAX_FORWARD_SPEED
+        step_time = 2 * SLOWDOWN_DISTANCE * forward_scale / (MAX_FORWARD_SPEED * (SLOWDOWN_STEPS + 1))
+        forward_finish_times = rotate_finish_times[-1] + cruise_time + step_time * (steps + 1)
+        forward_commands = command_speed * (1 - steps / SLOWDOWN_STEPS)
 
     return (
         target_distance,
         target_direction,
         delta_angle,
-        current_time_rotate,
-        forward_command_speed,
-        current_time_forward,
+        rotate_finish_times,
+        rotate_commands,
+        forward_finish_times,
+        forward_commands,
         angle_sign
     )
 
@@ -95,22 +125,17 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
         translate_buffer: CommandBuffer = []
         rotate_buffer: CommandBuffer = []
 
-
-        current_time = time.time()
-        dt = current_time - self.previous_time
-        self.previous_time = current_time
-
         # noinspection bad-argument-type
         (
             target_distance,
             target_direction,
             delta_angle,
-            current_time_rotate,
-            forward_command_speed,
-            current_time_forward,
+            rotate_finish_times,
+            rotate_commands,
+            forward_finish_times,
+            forward_commands,
             angle_sign,
         ) = compute_trajectory_core(
-            dt,
             float(target_position.x),
             float(target_position.y),
             float(robot_position.x),
@@ -122,18 +147,13 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
 
         # Construction des buffers : d'abord rotation, puis avance
         # Rotation d'abord si l'angle delta est significatif
-        
-        rotate_buffer.append(CommandBufferItem(
-            finish_time=current_time_rotate,
-            command=angle_sign * 100.0,
-        ))
-        forward_buffer.append(CommandBufferItem(finish_time=current_time_rotate, command=0))
+        for finish_time, command in zip(rotate_finish_times.tolist(), rotate_commands.tolist()):
+            rotate_buffer.append(CommandBufferItem(finish_time=finish_time, command=command * angle_sign))
+        forward_buffer.append(CommandBufferItem(finish_time=float(rotate_finish_times[-1]), command=0))
 
         # Puis avance après la rotation (décalée temporellement)
-        forward_buffer.append(CommandBufferItem(
-            finish_time=current_time_forward,
-            command=forward_command_speed,
-        ))
+        for finish_time, command in zip(forward_finish_times.tolist(), forward_commands.tolist()):
+            forward_buffer.append(CommandBufferItem(finish_time=finish_time, command=command))
 
         if DEBUG:
             self.logger.debug(

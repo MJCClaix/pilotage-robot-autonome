@@ -1,8 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-import time
-
 from loguru import logger
 
 from src.utils import Position, AllCommandBuffers
@@ -33,7 +31,6 @@ class TrajectoryStrategy(ABC):
             config: Configuration de la stratégie (coefficients, facteurs, etc.)
         """
         self.config = config
-        self.previous_time = time.time()
         self.logger = logger.bind(cls=self.__class__.__name__)
 
     @abstractmethod
