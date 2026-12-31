@@ -1,9 +1,10 @@
 import time
+from pathlib import Path
 from typing import cast, override
 
-from robot_autonome.processes.robot_process import RobotProcess, SharedResources, ProcessConfig
+from robot_autonome.processes.robot_process import RobotProcess, SharedResources
 from robot_autonome.trajectories import TrajectoryStrategy, StrategyConfig
-from robot_autonome.utils import Position, ProcessNames, AllCommandBuffers, LoggerUtils
+from robot_autonome.utils import Position, AllCommandBuffers, LoggerUtils
 
 
 class TrajectoryCalculatorProcess(RobotProcess):
@@ -13,24 +14,18 @@ class TrajectoryCalculatorProcess(RobotProcess):
     à appliquer pour l'atteindre.
     """
 
-    def __init__(self, shared: SharedResources, config: ProcessConfig, strategy_class: type[TrajectoryStrategy]) -> None:
+    def __init__(self, shared: SharedResources, config_file_path: Path, strategy_class: type[TrajectoryStrategy]) -> None:
         """Initialise le processus.
 
         Args:
             shared: Ressources partagées entre les processus.
-            config: Configuration du processus.
+            config_file_path: Chemin d'accès vers le fichier de configuration globale du système.
             strategy_class: Stratégie de trajectoire à utiliser.
         """
-        super().__init__(shared, config, daemon=True)
+        super().__init__(shared, config_file_path, daemon=True)
         self._robot_position: Position | None = None
         self._strategy_class = strategy_class
         self._strategy: TrajectoryStrategy | None = None
-
-    @override
-    @property
-    def process_name(self) -> ProcessNames:
-        """Nom du processus Trajectory Calculator."""
-        return ProcessNames.TRAJECTORY_CALCULATOR
 
     @override
     @property
@@ -74,9 +69,8 @@ class TrajectoryCalculatorProcess(RobotProcess):
 
     @override
     def stop(self) -> None:
-        """Demande l'arrêt des autres processus et ferme le driver."""
+        """Demande l'arrêt des autres processus."""
         self.shared.stop_event.set()
-        self.driver.stop()
 
     @override
     def _run_impl(self) -> None:

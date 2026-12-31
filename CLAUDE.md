@@ -98,13 +98,13 @@ Agents are parallelizable or perform subtasks completely different from the main
 
 ## Architecture
 
-`robot_autonome/main.py` spawns and coordinates two processes, both subclasses of `RobotProcess`:
+`robot_autonome/main.py` starts a `RobotManager`, which hosts the driver and the shared variables in its own process, then spawns and coordinates two processes, both subclasses of `RobotProcess`:
 
 1. **Trajectory Calculator** (`TrajectoryCalculatorProcess`) — Reads the robot pose and the target from Redis, then computes timed command buffers (forward/translate/rotate axes) with the selected trajectory strategy.
 
 2. **RC Control** (`RCControlProcess`) — Reads the command buffers, extracts the currently active command for each axis and sends it to the robot through the driver, pausing `others.rc_control_dt` seconds between iterations.
 
-**Data flow**: Redis (pose + target) → Trajectory Calculator → `AllCommandBuffers` → RC Control → Driver → Robot
+**Data flow**: Redis (pose + target) → Driver → Trajectory Calculator → `AllCommandBuffers` → RC Control → Driver → Robot
 
 ### Redis Keys
 
@@ -116,20 +116,26 @@ Without a complete target, RC Control sends zero commands. Without a complete po
 
 ### IPC & Shared State
 
-`main.py` creates the structures grouped in the `SharedResources` dataclass:
-- `command_buffers` — `mp.Manager().dict()` holding the `AllCommandBuffers` content, protected by `command_buffers_lock`
+`RobotManager` (`robot_autonome/robot_manager.py`) is a `SyncManager` subclass that also hosts the driver. `main.py` creates the structures grouped in the `SharedResources` dataclass:
+- `command_buffers` — `RobotManager.dict()` holding the `AllCommandBuffers` content, protected by `command_buffers_lock`
 - `stop_event` — `mp.Event` requesting a clean stop of both processes
-- `process_exit_code` — `mp.Manager().Value` reporting a crash to the main process
+- `process_exit_code` — `RobotManager.Value` reporting a crash to the main process
+- `driver` — proxy to the single driver instance
 
 ### Drivers
 
-The abstract class `Driver` handles Redis access and declares `_send_command`, implemented by each driver. The `Drivers` enum lists the available ones:
+The abstract class `Driver` handles Redis access and declares `send_command`, implemented by each driver. The `Drivers` enum lists the available ones:
 - **SERIAL** — `SerialDriver`, UART/USB via pyserial
 - **I2C** — `I2CDriver`, via smbus2 (not available on Windows)
 - **BLUETOOTH** — `BluetoothDriver`, BLE via bleak
 - **WIFI** — `WifiDriver`, TCP socket
 
-Public methods depend on the calling process: `send_command` only exists for RC Control, `get_robot_position` and `get_target_position` only for the Trajectory Calculator.
+A single driver instance is shared by both processes. `main.py` registers the selected class with `RobotManager.register("create_driver", driver_class)` before `manager.start()`, then `manager.create_driver(config)` instantiates it in the manager process and returns a proxy:
+- The proxy only exposes the public methods (`send_command`, `read_redis_data`, `has_target`, `stop`), not the attributes. Arguments and return values are copied between processes, so they must be picklable.
+- Each client process is served by its own thread, so driver methods can run concurrently.
+- Only `main.py` calls `driver.stop()`, once both processes have ended.
+
+`motor_calibration_scales.py` instantiates the driver directly, without the manager.
 
 ### Trajectory Strategies
 
@@ -146,8 +152,9 @@ The driver and the strategy are selected by the `driver_class` and `trajectory_s
 | File | Role |
 |------|------|
 | `robot_autonome/main.py` | Entry point; configures logging, spawns and coordinates the processes |
+| `robot_autonome/robot_manager.py` | `RobotManager`, hosting the driver and the shared variables |
 | `robot_autonome/motor_calibration_scales.py` | Script measuring the movement coefficients on the real robot |
-| `robot_autonome/processes/robot_process.py` | `RobotProcess` base class, `SharedResources`, `ProcessConfig` |
+| `robot_autonome/processes/robot_process.py` | `RobotProcess` base class, `SharedResources` |
 | `robot_autonome/processes/process_classes/` | `TrajectoryCalculatorProcess` and `RCControlProcess` |
 | `robot_autonome/drivers/driver.py` | `Driver` base class and Redis access |
 | `robot_autonome/drivers/driver_classes/` | One file per communication driver |

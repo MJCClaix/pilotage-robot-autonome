@@ -32,6 +32,7 @@ dev = [
     "pycycle>=0.0.8",
     "ruff>=0.15.20",
     "black>=26.5.1",
+    "types-pyserial>=3.5.0.20261227",
 ]
 
 [tool.ruff.lint]

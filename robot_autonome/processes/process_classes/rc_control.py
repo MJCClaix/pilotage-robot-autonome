@@ -1,9 +1,10 @@
 import copy
 import time
+from pathlib import Path
 from typing import override
 
-from robot_autonome.processes.robot_process import RobotProcess, SharedResources, ProcessConfig
-from robot_autonome.utils import AllCommandBuffers, ProcessNames, CommandBuffer, Command
+from robot_autonome.processes.robot_process import RobotProcess, SharedResources
+from robot_autonome.utils import AllCommandBuffers, CommandBuffer, Command
 
 
 class RCControlProcess(RobotProcess):
@@ -14,9 +15,9 @@ class RCControlProcess(RobotProcess):
     deux itérations.
     """
 
-    def __init__(self, shared: SharedResources, config: ProcessConfig) -> None:
+    def __init__(self, shared: SharedResources, config_file_path: Path) -> None:
         """Initialise le processus avec une commande nulle et sans buffers."""
-        super().__init__(shared, config)
+        super().__init__(shared, config_file_path)
         self._buffer_start_time = time.time()
         self._previous_buffers: AllCommandBuffers | None = None
         self._current_buffers: AllCommandBuffers | None = None
@@ -44,12 +45,6 @@ class RCControlProcess(RobotProcess):
     def current_buffers(self, buffers: AllCommandBuffers) -> None:
         """Remplace les buffers en cours d'exécution."""
         self._current_buffers = buffers
-
-    @override
-    @property
-    def process_name(self) -> ProcessNames:
-        """Nom du processus RC Control."""
-        return ProcessNames.RC_CONTROL
 
     @override
     @property
@@ -105,9 +100,8 @@ class RCControlProcess(RobotProcess):
 
     @override
     def stop(self) -> None:
-        """Demande l'arrêt des autres processus et ferme le driver."""
+        """Demande l'arrêt des autres processus."""
         self.shared.stop_event.set()
-        self.driver.stop()
 
     @override
     def _run_impl(self) -> None:

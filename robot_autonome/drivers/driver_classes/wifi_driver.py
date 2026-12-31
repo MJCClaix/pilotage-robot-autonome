@@ -1,11 +1,11 @@
 import socket
 import struct
 from binascii import crc_hqx
-from typing import Literal, override
+from typing import override
 
 from robot_autonome.config_manager import Config
 from robot_autonome.drivers.driver import Driver
-from robot_autonome.utils import ProcessNames, Command
+from robot_autonome.utils import Command
 
 SYNC = b"\xaa\x55"  # octets de début de trame
 DEVICE_ID = 0x52  # destinataire des trames (le robot)
@@ -22,16 +22,16 @@ class WifiDriver(Driver):
         AA 55 | séquence | CRC-16
     """
 
-    def __init__(self, config: Config, process_name: Literal[ProcessNames.TRAJECTORY_CALCULATOR, ProcessNames.RC_CONTROL]):
-        """Se connecte au robot en TCP (RC Control uniquement)."""
-        super().__init__(config, process_name)
+    def __init__(self, config: Config):
+        """Se connecte au robot en TCP."""
+        super().__init__(config)
 
-        if process_name == ProcessNames.RC_CONTROL:
-            self.sequence = 0
-            self.tcp_client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            self.tcp_client.connect((self.config.protocols.wifi.host, config.protocols.wifi.port))
-            self.tcp_client.settimeout(ACK_TIMEOUT)
-            self.ack_reader = self.tcp_client.makefile("rb")
+        self.sequence = 0
+
+        self.tcp_client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.tcp_client.connect((self.config.protocols.wifi.host, self.config.protocols.wifi.port))
+        self.tcp_client.settimeout(ACK_TIMEOUT)
+        self.ack_reader = self.tcp_client.makefile("rb")
 
     @staticmethod
     def _build_frame(body: bytes) -> bytes:
@@ -39,7 +39,7 @@ class WifiDriver(Driver):
         return SYNC + body + struct.pack(">H", crc_hqx(body, 0xFFFF))
 
     @override
-    def _send_command(self, command: Command) -> bool:
+    def send_command(self, command: Command) -> bool:
         """Envoie la commande et attend l'ACK du robot.
 
         Raises:
@@ -61,7 +61,6 @@ class WifiDriver(Driver):
     def stop(self) -> None:
         """Ferme les connexions Redis et TCP."""
         super().stop()
-        if self.process_name == ProcessNames.RC_CONTROL:
-            self.tcp_client.shutdown(socket.SHUT_RDWR)
-            self.ack_reader.close()
-            self.tcp_client.close()
+        self.tcp_client.shutdown(socket.SHUT_RDWR)
+        self.ack_reader.close()
+        self.tcp_client.close()

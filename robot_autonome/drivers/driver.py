@@ -1,80 +1,44 @@
 from abc import ABC, abstractmethod
-from typing import Literal, cast
+from typing import cast
 
 from loguru import logger
 from redis import StrictRedis
 from redis.client import Pipeline
 
 from robot_autonome.config_manager import Config
-from robot_autonome.utils import ProcessNames, Position, Command
+from robot_autonome.utils import Position, Command
 
 
 class Driver(ABC):
     """Classe abstraite pour gérer la communication avec le robot et l'accès à Redis.
 
-    Les méthodes publiques dépendent du processus appelant et sont assignées dans
-    __init__ ; appeler celle d'un autre processus lève AttributeError :
-        RC_CONTROL            : send_command
-        TRAJECTORY_CALCULATOR : get_robot_position, get_target_position
+    Dans le programme principal, une seule instance est créée, dans le processus de
+    RobotManager. Les autres processus appellent ses méthodes publiques via un proxy,
+    parfois en même temps : chacun est servi par son propre thread.
     """
-    def __init__(self, config: Config, process_name: Literal[ProcessNames.TRAJECTORY_CALCULATOR, ProcessNames.RC_CONTROL]):
-        """Ouvre la connexion Redis et expose les méthodes du processus appelant.
+    def __init__(self, config: Config):
+        """Prépare la connexion Redis.
 
         Args:
             config: Configuration globale du système.
-            process_name: Processus qui utilise le driver.
         """
         self.config = config
-        self.process_name = process_name
+
         self.logger = logger.bind(cls=self.__class__.__name__)
+        self.redis = StrictRedis(host=self.config.redis.host, port=self.config.redis.port, db=self.config.redis.db, decode_responses=True)
 
-        self.redis = StrictRedis(host=config.redis.host, port=config.redis.port, db=config.redis.db,
-                                 decode_responses=True)
+    def read_redis_data(self) -> tuple[Position, Position | None]:
+        """Lit la position du robot et la cible dans Redis.
 
-        match process_name:
-            case ProcessNames.RC_CONTROL:
-                self.send_command = self._send_command
-            case ProcessNames.TRAJECTORY_CALCULATOR:
-                self.get_robot_position = self._get_robot_position
-                self.get_target_position = self._get_target_position
-                self.read_redis_data = self._read_redis_data
+        Returns:
+            Position courante du robot, et position cible ou None si elle est
+            absente ou incomplète.
 
-    def _read_redis_data(self) -> tuple[Position, Position | None]:
+        Raises:
+            ValueError: Si une des clés de position du robot est absente de Redis.
+        """
         with self.redis.pipeline() as pipe:
             return self._get_robot_position(pipe), self._get_target_position(pipe)
-
-    @staticmethod
-    def _get_target_position(pipe: Pipeline) -> Position | None:
-        """Récupère la position cible depuis Redis.
-
-        Returns:
-            Position cible, ou None si elle est absente ou incomplète.
-        """
-        pipe.get("target_x")
-        pipe.get("target_y")
-        pipe.get("target_direction")
-        target_pos = pipe.execute()
-
-        raw_x = target_pos[0]
-        raw_y = target_pos[1]
-        raw_direction = target_pos[2]
-
-        x = float(raw_x) if raw_x is not None else None
-        y = float(raw_y) if raw_y is not None else None
-        direction = float(raw_direction) if raw_direction is not None else None
-        return Position(x=cast(float, x), y=cast(float, y), direction=cast(float, direction)) if None not in [x, y, direction] else None
-
-    @abstractmethod
-    def _send_command(self, command: Command) -> bool:
-        """Envoie une commande de mouvement au robot.
-
-        Args:
-            command: Commande à envoyer.
-
-        Returns:
-            True si le robot est toujours actif, False sinon.
-        """
-        ...
 
     @staticmethod
     def _get_robot_position(pipe: Pipeline) -> Position:
@@ -99,6 +63,39 @@ class Driver(ABC):
             raise ValueError("Position ou direction absente de Redis")
 
         return Position(x=float(raw_x), y=float(raw_y), direction=float(raw_direction))
+
+    @staticmethod
+    def _get_target_position(pipe: Pipeline) -> Position | None:
+        """Récupère la position cible depuis Redis.
+
+        Returns:
+            Position cible, ou None si elle est absente ou incomplète.
+        """
+        pipe.get("target_x")
+        pipe.get("target_y")
+        pipe.get("target_direction")
+        target_pos = pipe.execute()
+
+        raw_x = target_pos[0]
+        raw_y = target_pos[1]
+        raw_direction = target_pos[2]
+
+        x = float(raw_x) if raw_x is not None else None
+        y = float(raw_y) if raw_y is not None else None
+        direction = float(raw_direction) if raw_direction is not None else None
+        return Position(x=cast(float, x), y=cast(float, y), direction=cast(float, direction)) if None not in [x, y, direction] else None
+
+    @abstractmethod
+    def send_command(self, command: Command) -> bool:
+        """Envoie une commande de mouvement au robot.
+
+        Args:
+            command: Commande à envoyer.
+
+        Returns:
+            True si le robot est toujours actif, False sinon.
+        """
+        ...
 
     def stop(self) -> None:
         """Arrête le driver : ferme la connexion Redis."""

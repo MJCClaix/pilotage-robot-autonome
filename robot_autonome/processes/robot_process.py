@@ -12,17 +12,10 @@ from loguru import logger
 
 from robot_autonome.config_manager import Config
 from robot_autonome.drivers import Driver
-from robot_autonome.utils import CommandBufferItem, ProcessNames, LoggerUtils
+from robot_autonome.utils import CommandBufferItem, LoggerUtils
 
 if TYPE_CHECKING:
     from loguru import Logger
-
-
-@dataclass(frozen=True)
-class ProcessConfig:
-    """Configuration commune aux processus du robot."""
-    config_file_path: Path
-    driver_class: type[Driver]
 
 
 @dataclass
@@ -34,37 +27,37 @@ class SharedResources:
         process_exit_code: Code d'erreur du processus qui a planté, 0 sinon.
         command_buffers: Contenu de AllCommandBuffers, sous forme de dictionnaire.
         command_buffers_lock: Verrou à prendre pour accéder à command_buffers.
+        driver: Proxy vers le driver hébergé par RobotManager.
     """
     stop_event: MpEvent
     process_exit_code: ValueProxy[int]
     command_buffers: DictProxy[str, list[CommandBufferItem]]
     command_buffers_lock: MpLock
+    driver: Driver
 
 
 class RobotProcess(Process, ABC):
     """Classe de base abstraite pour les processus du robot.
 
     Fournit le logger, la configuration et le driver, et gère les erreurs.
-    Les sous-classes implémentent process_name, exit_code_on_error, _run_impl() et stop().
+    Les sous-classes implémentent exit_code_on_error, _run_impl() et stop().
     """
 
-    def __init__(self, shared: SharedResources, config: ProcessConfig, daemon: bool = False) -> None:
+    def __init__(self, shared: SharedResources, config_file_path: Path, daemon: bool = False) -> None:
         """Initialise le processus, sans le démarrer.
 
         Args:
             shared: Ressources partagées entre les processus.
-            config: Configuration du processus.
+            config_file_path: Chemin d'accès vers le fichier de configuration globale du système.
             daemon: True pour que le processus s'arrête avec le processus principal.
         """
         super().__init__(daemon=daemon)
-        self._shared = shared
-        self._config_path = config.config_file_path
-        self._driver_class = config.driver_class
+        self.shared = shared
+        self._config_path = config_file_path
+        self.driver = shared.driver
 
-        # Créés à la première utilisation, donc dans le processus enfant :
-        # un driver déjà connecté ne pourrait pas lui être transmis
+        # Créés à la première utilisation, donc dans le processus enfant
         self._config: Config | None = None
-        self._driver: Driver | None = None
         self._logger: Logger | None = None
 
     @property
@@ -75,29 +68,11 @@ class RobotProcess(Process, ABC):
         return cast("Logger", self._logger)
 
     @property
-    def shared(self) -> SharedResources:
-        """Accès aux ressources partagées."""
-        return self._shared
-
-    @property
     def config(self) -> Config:
         """Configuration chargée du fichier YAML."""
         if self._config is None:
             self._config = Config.load_from_yml(self._config_path)
         return cast(Config, self._config)
-
-    @property
-    def driver(self) -> Driver:
-        """Driver initialisé pour ce processus."""
-        if self._driver is None:
-            self._driver = self._driver_class(self.config, self.process_name)
-        return cast(Driver, self._driver)
-
-    @property
-    @abstractmethod
-    def process_name(self) -> ProcessNames:
-        """Nom du processus, qui détermine les méthodes disponibles du driver."""
-        pass
 
     @property
     @abstractmethod
@@ -113,7 +88,7 @@ class RobotProcess(Process, ABC):
             pass  # Ctrl+C : arrêt normal, géré par le processus principal
         except BaseException as e:
             logger.critical(LoggerUtils.format_traceback(e))
-            self._shared.process_exit_code.set(self.exit_code_on_error)
+            self.shared.process_exit_code.set(self.exit_code_on_error)
         finally:
             self.stop()
 
@@ -124,5 +99,5 @@ class RobotProcess(Process, ABC):
 
     @abstractmethod
     def stop(self) -> None:
-        """Libère les ressources du processus et demande l'arrêt des autres."""
+        """Demande l'arrêt des autres processus."""
         pass

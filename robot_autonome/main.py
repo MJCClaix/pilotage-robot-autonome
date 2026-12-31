@@ -7,8 +7,9 @@ from loguru import logger
 from redis import StrictRedis
 
 from robot_autonome.config_manager import Config
-from robot_autonome.drivers import Drivers
-from robot_autonome.processes import ProcessConfig, SharedResources, RCControlProcess, TrajectoryCalculatorProcess
+from robot_autonome.drivers import Drivers, Driver
+from robot_autonome.processes import SharedResources, RCControlProcess, TrajectoryCalculatorProcess
+from robot_autonome.robot_manager import RobotManager
 from robot_autonome.trajectories import TrajectoryStrategies
 from robot_autonome.utils import AllCommandBuffers, CommandBufferItem, bind_context
 
@@ -56,13 +57,19 @@ logger.add(
 def main() -> None:
     """Point d'entrée principal du programme.
 
-    Crée les ressources partagées, lance les processus de calcul de trajectoire
-    et de contrôle RC, attend leur fin, puis vide la base Redis. Le programme se
-    termine avec le code 0, ou -1 si un des processus a planté.
+    Crée le driver et les ressources partagées, lance les processus de calcul de
+    trajectoire et de contrôle RC, attend leur fin, puis vide la base Redis et arrête
+    le driver. Le programme se termine avec le code 0, ou -1 si un des processus a planté.
     """
     logger.info("Initialisation du manager et des variables partagées...")
 
-    manager = mp.Manager()
+    # À faire avant start(), sinon le processus du manager ne connaît pas le driver
+    RobotManager.register("create_driver", driver_class)
+
+    manager = RobotManager()
+    manager.start()
+
+    driver = manager.create_driver(Config.load_from_yml(CONFIG_FILE))
 
     stop_event = mp.Event()
     process_exit_code = manager.Value("i", 0)
@@ -82,21 +89,16 @@ def main() -> None:
         process_exit_code=process_exit_code,
         command_buffers=command_buffers,
         command_buffers_lock=mp.Lock(),
-    )
-
-    process_config = ProcessConfig(
-        config_file_path=CONFIG_FILE,
-        driver_class=driver_class,
-
+        driver=driver,
     )
 
     logger.info("Manager et variables partagées initialisés.")
     logger.info("Lancement des processus...")
 
-    trajectory_calculator_process = TrajectoryCalculatorProcess(shared_resources, process_config, trajectory_strategy_class)
+    trajectory_calculator_process = TrajectoryCalculatorProcess(shared_resources, CONFIG_FILE, trajectory_strategy_class)
     trajectory_calculator_process.start()
 
-    rc_control_process = RCControlProcess(shared_resources, process_config)
+    rc_control_process = RCControlProcess(shared_resources, CONFIG_FILE)
     rc_control_process.start()
 
     logger.info("Processus lancés.")
@@ -117,6 +119,9 @@ def main() -> None:
                                  decode_responses=True)
     redis.flushdb()
     redis.close()
+
+    # Arrêté ici et non par les processus, car ils partagent le même driver
+    driver.stop()
 
     if process_exit_code.value == 0:
         logger.info("Arrêt du programme.")

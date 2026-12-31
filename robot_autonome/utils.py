@@ -5,7 +5,6 @@ import struct
 import traceback
 from abc import ABC
 from dataclasses import asdict, astuple
-from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 from colorama import init
@@ -18,18 +17,6 @@ if TYPE_CHECKING:
     from loguru import Record
 
 init()  # IMPORTANT pour Windows CMD (active les codes ANSI dans le terminal)
-
-# ============================================================================
-# ÉNUMÉRATIONS
-# ============================================================================
-
-
-class ProcessNames(str, Enum):
-    """Noms des processus du programme."""
-    RC_CONTROL = "RC contrôle"
-    TRAJECTORY_CALCULATOR = "Trajectory calculator"
-    MAIN = "Main"
-
 
 # ============================================================================
 # DATACLASSES
