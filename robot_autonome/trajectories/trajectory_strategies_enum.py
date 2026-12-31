@@ -1,7 +1,7 @@
 from enum import Enum
 
-from .trajectory_strategy import TrajectoryStrategy
-from .strategy_classes import TurnThenMoveStrategy, ForwardAndTranslate
+from robot_autonome.trajectories.strategy_classes import TurnThenMoveStrategy, ForwardAndTranslate
+from robot_autonome.trajectories.trajectory_strategy import TrajectoryStrategy
 
 
 class TrajectoryStrategies(Enum):

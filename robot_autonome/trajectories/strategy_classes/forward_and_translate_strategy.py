@@ -5,8 +5,8 @@ import numpy as np
 from numba import njit
 from numpy.typing import NDArray
 
+from robot_autonome.trajectories.trajectory_strategy import TrajectoryStrategy
 from robot_autonome.utils import Position, AllCommandBuffers, CommandBuffer, CommandBufferItem
-from ..trajectory_strategy import TrajectoryStrategy
 
 MAX_FORWARD_SPEED: float = 255.0
 MAX_TRANSLATE_SPEED: float = 255.0

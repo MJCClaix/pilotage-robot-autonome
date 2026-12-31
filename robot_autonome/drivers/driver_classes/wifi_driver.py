@@ -4,9 +4,8 @@ from binascii import crc_hqx
 from typing import Literal, override
 
 from robot_autonome.config_manager import Config
+from robot_autonome.drivers.driver import Driver
 from robot_autonome.utils import ProcessNames, Command
-
-from ..driver import Driver
 
 SYNC = b"\xaa\x55"
 DEVICE_ID = 0x52

@@ -3,8 +3,8 @@ from dataclasses import dataclass
 
 from loguru import logger
 
-from robot_autonome.utils import Position, AllCommandBuffers
 from robot_autonome.config_manager import MovementCoeffConfig
+from robot_autonome.utils import Position, AllCommandBuffers
 
 
 @dataclass

@@ -1,4 +1,4 @@
-from .robot_process import RobotProcess, ProcessConfig, SharedResources
-from .process_classes import RCControlProcess, TrajectoryCalculatorProcess
+from robot_autonome.processes.robot_process import RobotProcess, ProcessConfig, SharedResources
+from robot_autonome.processes.process_classes import RCControlProcess, TrajectoryCalculatorProcess
 
 __all__ = ["RobotProcess", "ProcessConfig", "SharedResources", "RCControlProcess", "TrajectoryCalculatorProcess"]

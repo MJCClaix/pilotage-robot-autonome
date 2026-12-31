@@ -4,21 +4,21 @@ import copy
 import struct
 import traceback
 from abc import ABC
-from pydantic.dataclasses import dataclass
 from dataclasses import asdict, astuple
 from enum import Enum
 from multiprocessing.managers import ListProxy
 from typing import TYPE_CHECKING, Any, Protocol
 
 from colorama import init
+from pydantic.dataclasses import dataclass
 from pygments import highlight
 from pygments.formatters import TerminalFormatter
 from pygments.lexers import PythonTracebackLexer
 
-init()  # IMPORTANT pour Windows CMD (active les codes ANSI dans le terminal)
-
 if TYPE_CHECKING:
     from loguru import Record
+
+init()  # IMPORTANT pour Windows CMD (active les codes ANSI dans le terminal)
 
 # ============================================================================
 # ÉNUMÉRATIONS

@@ -3,10 +3,8 @@ from math import sqrt
 from pathlib import Path
 
 from robot_autonome.config_manager import Config
-from robot_autonome.drivers import Driver
-from robot_autonome.drivers import Drivers
-from robot_autonome.utils import Command
-from robot_autonome.utils import ProcessNames
+from robot_autonome.drivers import Driver, Drivers
+from robot_autonome.utils import Command, ProcessNames
 
 driver_class = Drivers.WIFI.value
 

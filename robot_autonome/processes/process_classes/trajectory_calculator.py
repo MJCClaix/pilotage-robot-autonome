@@ -1,10 +1,9 @@
 import time
 from typing import cast, override
 
+from robot_autonome.processes.robot_process import RobotProcess, SharedResources, ProcessConfig
 from robot_autonome.trajectories import TrajectoryStrategy, StrategyConfig
-from robot_autonome.utils import LoggerUtils
-from robot_autonome.utils import Position, ProcessNames, AllCommandBuffers
-from ..robot_process import RobotProcess, SharedResources, ProcessConfig
+from robot_autonome.utils import Position, ProcessNames, AllCommandBuffers, LoggerUtils
 
 
 class TrajectoryCalculatorProcess(RobotProcess):

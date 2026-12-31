@@ -1,19 +1,16 @@
 import multiprocessing as mp
 import sys
-from pathlib import Path
 import time
+from pathlib import Path
 
 from loguru import logger
 from redis import StrictRedis
 
 from robot_autonome.config_manager import Config
 from robot_autonome.drivers import Drivers
-from robot_autonome.processes import ProcessConfig, SharedResources
-from robot_autonome.processes import RCControlProcess
-from robot_autonome.processes import TrajectoryCalculatorProcess
+from robot_autonome.processes import ProcessConfig, SharedResources, RCControlProcess, TrajectoryCalculatorProcess
 from robot_autonome.trajectories import TrajectoryStrategies
-from robot_autonome.utils import bind_context
-from robot_autonome.utils import AllCommandBuffers, CommandBufferItem
+from robot_autonome.utils import AllCommandBuffers, CommandBufferItem, bind_context
 
 CONFIG_FILE = Path(__file__).parent.parent / "configs" / "config.yml"
 driver_class = Drivers.WIFI.value

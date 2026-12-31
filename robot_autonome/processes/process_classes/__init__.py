@@ -1,5 +1,4 @@
-# ruff: noqa: F401
-from .rc_control import RCControlProcess
-from .trajectory_calculator import TrajectoryCalculatorProcess
+from robot_autonome.processes.process_classes.rc_control import RCControlProcess
+from robot_autonome.processes.process_classes.trajectory_calculator import TrajectoryCalculatorProcess
 
-_all__ = ["RCControlProcess", "TrajectoryCalculatorProcess"]
+__all__ = ["RCControlProcess", "TrajectoryCalculatorProcess"]

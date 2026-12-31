@@ -2,7 +2,7 @@ import copy
 import time
 from typing import override
 
-from ..robot_process import RobotProcess, SharedResources, ProcessConfig
+from robot_autonome.processes.robot_process import RobotProcess, SharedResources, ProcessConfig
 from robot_autonome.utils import AllCommandBuffers, ProcessNames, CommandBuffer, Command
 
 

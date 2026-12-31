@@ -1,7 +1,7 @@
 from enum import Enum
 
-from .driver import Driver
-from .driver_classes import SerialDriver, I2CDriver, BluetoothDriver, WifiDriver
+from robot_autonome.drivers.driver import Driver
+from robot_autonome.drivers.driver_classes import SerialDriver, I2CDriver, BluetoothDriver, WifiDriver
 
 
 class Drivers(Enum):
