@@ -4,17 +4,16 @@ from dataclasses import dataclass
 import time
 
 from src.utils import Position, AllCommandBuffers
-from src.config_manager import MovementCoeffConfig, InertiaFactorConfig
+from src.config_manager import MovementCoeffConfig
 
 
 @dataclass
 class StrategyConfig:
     """Configuration pour les stratégies de trajectoire.
 
-    Contient les paramètres de mouvement et d'inertie nécessaires aux stratégies.
+    Contient les paramètres de mouvement nécessaires aux stratégies.
     """
     movement_coeff: MovementCoeffConfig
-    inertia_factor: InertiaFactorConfig
     rc_control_dt: float
 
 
@@ -22,7 +21,7 @@ class TrajectoryStrategy(ABC):
     """Classe abstraite pour les stratégies de calcul de trajectoire.
 
     Chaque stratégie implémente son propre algorithme pour planifier
-    une trajectoire du robot vers une cible, en tenant compte de l'inertie.
+    une trajectoire du robot vers une cible.
     """
 
     def __init__(self, config: StrategyConfig) -> None:
@@ -39,16 +38,12 @@ class TrajectoryStrategy(ABC):
         self,
         target_position: Position,
         robot_position: Position,
-        measured_position: Position,
-        dt_mesure: float,
     ) -> AllCommandBuffers:
         """Calcule les buffers de commandes pour atteindre la cible.
 
         Args:
             target_position: Position cible (x, y, direction)
             robot_position: Position courante du robot
-            measured_position: Position mesurée précédemment (pour mesurer la vitesse)
-            dt_mesure: Temps écoulé depuis la mesure précédente
 
         Returns:
             AllCommandBuffers contenant les buffers forward, translate, rotate

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class RedisConfig(BaseModel):
@@ -51,13 +51,6 @@ class MovementCoeffConfig(BaseModel):
     rotate: float = 1.0
 
 
-class InertiaFactorConfig(BaseModel):
-    """Facteurs d'inertie (patinage) par axe, entre 0.0 (aucun) et 1.0 (maximum)."""
-    forward: float = Field(default=0.0, ge=0.0, le=1.0)
-    translate: float = Field(default=0.0, ge=0.0, le=1.0)
-    rotate: float = Field(default=0.0, ge=0.0, le=1.0)
-
-
 class LoggerConfig(BaseModel):
     """Configuration du logger."""
     log_freq: float = 0.5
@@ -70,7 +63,6 @@ class UtilsConfig(BaseModel):
 
 class OthersConfig(BaseModel):
     """Paramètres divers du système."""
-    previous_position_buffer_len: int
     # Pause entre deux itérations de la boucle de RCControlProcess (en secondes)
     rc_control_dt: float = 0.01
 
@@ -80,7 +72,6 @@ class Config(BaseModel):
     redis: RedisConfig
     protocols: ProtocolsConfig
     movement_coeff: MovementCoeffConfig
-    inertia_factor: InertiaFactorConfig
     utils: UtilsConfig
     others: OthersConfig
 

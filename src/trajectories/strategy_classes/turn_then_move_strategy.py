@@ -1,5 +1,5 @@
 import time
-from math import cos, sqrt, pi, atan2, sin
+from math import sqrt, pi, atan2
 from typing import override
 
 from loguru import logger
@@ -19,16 +19,12 @@ def compute_trajectory_core(
     dt: float,
     x_target: float,
     y_target: float,
-    x_mesure: float,
-    y_mesure: float,
-    inertia_factor: float,
-    dt_mesure: float,
     x_position: float,
     y_position: float,
     current_direction_deg: float,
     rotate_scale: float,
     forward_scale: float,
-) -> tuple[float, float, float, float, float, float, float, float]:
+) -> tuple[float, float, float, float, float, float, float]:
     """Noyau de calcul compilé (numba) pour la stratégie TurnThenMove.
 
     Regroupe plusieurs petits calculs pour réduire l'overhead d'appel et laisser
@@ -41,7 +37,6 @@ def compute_trajectory_core(
     - current_time_rotate    : durée estimée de la phase de rotation (secondes)
     - forward_command_speed  : vitesse de consigne pour l'avance
     - current_time_forward   : durée totale rotation + avance (secondes)
-    - inertie_to_target_delta: distance corrigée tenant compte de l'inertie
     - angle_sign                   : signe de delta_angle (+1 / -1 / 0)
     """
 
@@ -72,34 +67,6 @@ def compute_trajectory_core(
         forward_command_speed = min(MAX_FORWARD_SPEED, max(abs(target_distance), 1e-4) * forward_scale / max(dt, 1e-4))
         current_time_forward = current_time_rotate + target_distance / forward_command_speed * forward_scale
 
-    # 5) Heuristique d'inertie : prédit la position future du robot pour compenser l'inertie
-    if (x_mesure, y_mesure) != (x_position, y_position):
-        actual_speed = sqrt((x_position - x_mesure) ** 2 + (y_position - y_mesure) ** 2) / dt_mesure
-
-        # Prédiction de la position avec inertie
-        if actual_speed <= 1e-4:
-            inertie_dist_predicted = 0.0
-            inertie_pos_predicted_x = x_position
-            inertie_pos_predicted_y = y_position
-        else:
-            if inertia_factor >= 1.0:
-                total_dist = actual_speed
-            else:
-                total_dist = actual_speed * dt_mesure / (1.0 - inertia_factor)
-
-            current_direction_rad = current_direction_deg * pi / 180.0
-            inertie_pos_predicted_x = x_position + total_dist * cos(current_direction_rad)
-            inertie_pos_predicted_y = y_position + total_dist * sin(current_direction_rad)
-            inertie_dist_predicted = total_dist
-
-        # Calcul de la distance corrigée tenant compte de l'inertie
-        sign_term = (target_distance - inertie_dist_predicted)
-        inertie_to_target_delta = sqrt(
-            (x_target - inertie_pos_predicted_x) ** 2 + (y_target - inertie_pos_predicted_y) ** 2
-        ) * sign_term / abs(sign_term) if abs(sign_term) > 0 else target_distance
-    else:
-        inertie_to_target_delta = target_distance
-
     return (
         target_distance,
         target_direction,
@@ -107,7 +74,6 @@ def compute_trajectory_core(
         current_time_rotate,
         forward_command_speed,
         current_time_forward,
-        inertie_to_target_delta,
         angle_sign
     )
 
@@ -124,21 +90,18 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
         self,
         target_position: Position,
         robot_position: Position,
-        measured_position: Position,
-        dt_mesure: float,
     ) -> AllCommandBuffers:
         """Implémentation avec rotation séquentielle puis avance."""
         forward_buffer: CommandBuffer = []
         translate_buffer: CommandBuffer = []
         rotate_buffer: CommandBuffer = []
 
-        x_mesure = measured_position.x
-        y_mesure = measured_position.y
 
         current_time = time.time()
         dt = current_time - self.previous_time
         self.previous_time = current_time
 
+        # noinspection bad-argument-type
         (
             target_distance,
             target_direction,
@@ -146,16 +109,11 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
             current_time_rotate,
             forward_command_speed,
             current_time_forward,
-            inertie_to_target_delta,
             angle_sign,
         ) = compute_trajectory_core(
             dt,
             float(target_position.x),
             float(target_position.y),
-            float(x_mesure),
-            float(y_mesure),
-            float(self.config.inertia_factor.forward),
-            float(dt_mesure),
             float(robot_position.x),
             float(robot_position.y),
             float(robot_position.direction),
@@ -173,11 +131,10 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
         forward_buffer.append(CommandBufferItem(finish_time=current_time_rotate, command=0))
 
         # Puis avance après la rotation (décalée temporellement)
-        if inertie_to_target_delta > 0 or True:
-            forward_buffer.append(CommandBufferItem(
-                finish_time=current_time_forward,
-                command=forward_command_speed,
-            ))
+        forward_buffer.append(CommandBufferItem(
+            finish_time=current_time_forward,
+            command=forward_command_speed,
+        ))
 
         if DEBUG:
             logger.debug(
@@ -185,7 +142,6 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
                    target position : {target_position.x} {target_position.y}
                    target distance : {target_distance}
                    delta angle : {delta_angle}
-                   inertie_to_target_delta : {inertie_to_target_delta}
                    buffer rotate  : {rotate_buffer}
                    buffer forward : {forward_buffer}"""
             )

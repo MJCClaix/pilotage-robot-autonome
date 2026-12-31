@@ -60,13 +60,6 @@ class Position(DataClassUtils):
 
 
 @dataclass(frozen=True)
-class PreviousPosition:
-    """Position précédente avec timestamp pour calcul de vitesse."""
-    position: Position
-    timestamp: float
-
-
-@dataclass(frozen=True)
 class Observation(DataClassUtils):
     """Observation complète : position courante du robot et cible optionnelle."""
     robot_position: Position

@@ -161,7 +161,6 @@ Defined in `src/utils.py`, all frozen dataclasses:
 
 ```python
 Position(x, y, direction)
-PreviousPosition(position, timestamp)
 Command(forward, translate, rotate)
 CommandBufferItem(finish_time, command)
 AllCommandBuffers(forward, translate, rotate)
@@ -174,4 +173,4 @@ Logging uses loguru, configured in `src/main.py`: `INFO` and above in `logs/late
 
 ### Configuration (`configs/config.yml`)
 
-Key sections: `redis`, `protocols` (`serial`, `i2c`, `bluetooth`, `wifi`), `movement_coeff` (scale coefficients per axis), `inertia_factor` (inertia per axis, 0.0 to 1.0), `utils.logger`, `others` (position buffer length, RC loop pause).
+Key sections: `redis`, `protocols` (`serial`, `i2c`, `bluetooth`, `wifi`), `movement_coeff` (scale coefficients per axis), `utils.logger`, `others` (RC loop pause).
