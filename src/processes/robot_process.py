@@ -1,16 +1,21 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from multiprocessing import Process
 from multiprocessing.managers import ValueProxy, DictProxy
 from multiprocessing.synchronize import Lock as MpLock, Event as MpEvent
 from pathlib import Path
-from typing import Optional, cast
+from typing import Optional, TYPE_CHECKING, cast
 
-from loguru import logger, Logger
+from loguru import logger
 
 from src.config_manager import Config
 from src.drivers import Driver
 from src.utils import CommandBufferItem, ProcessNames, LoggerUtils
+
+if TYPE_CHECKING:
+    from loguru import Logger
 
 
 @dataclass(frozen=True)
@@ -51,7 +56,7 @@ class RobotProcess(Process, ABC):
     def logger(self) -> Logger:
         if self._logger is None:
             self._logger = logger.bind(cls=self.__class__.__name__)
-        return cast(Logger, self._logger)
+        return cast("Logger", self._logger)
 
     @property
     def shared(self) -> SharedResources:
