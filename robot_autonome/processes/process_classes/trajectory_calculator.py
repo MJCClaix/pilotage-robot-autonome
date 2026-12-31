@@ -84,14 +84,13 @@ class TrajectoryCalculatorProcess(RobotProcess):
         while not self.shared.stop_event.is_set():
             time.sleep(0.02)
 
-            target_position = self.driver.get_target_position()
-            if target_position is None:
-                continue
-
             try:
-                self.robot_position = self.driver.get_robot_position()
+                self.robot_position, target_position = self.driver.read_redis_data()
             except ValueError as e:
                 self.logger.error(LoggerUtils.format_traceback(e))
+                continue
+
+            if target_position is None:
                 continue
 
             command_buffers = self._planify_trajectory(target_position)

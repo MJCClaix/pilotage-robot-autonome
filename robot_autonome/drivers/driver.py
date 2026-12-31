@@ -3,6 +3,7 @@ from typing import Literal, cast
 
 from loguru import logger
 from redis import StrictRedis
+from redis.client import Pipeline
 
 from robot_autonome.config_manager import Config
 from robot_autonome.utils import ProcessNames, Position, Command
@@ -36,16 +37,27 @@ class Driver(ABC):
             case ProcessNames.TRAJECTORY_CALCULATOR:
                 self.get_robot_position = self._get_robot_position
                 self.get_target_position = self._get_target_position
+                self.read_redis_data = self._read_redis_data
 
-    def _get_target_position(self) -> Position | None:
+    def _read_redis_data(self) -> tuple[Position, Position | None]:
+        with self.redis.pipeline() as pipe:
+            return self._get_robot_position(pipe), self._get_target_position(pipe)
+
+    @staticmethod
+    def _get_target_position(pipe: Pipeline) -> Position | None:
         """Récupère la position cible depuis Redis.
 
         Returns:
             Position cible, ou None si elle est absente ou incomplète.
         """
-        raw_x = cast(str | None, self.redis.get("target_x"))
-        raw_y = cast(str | None, self.redis.get("target_y"))
-        raw_direction = cast(str | None, self.redis.get("target_direction"))
+        pipe.get("target_x")
+        pipe.get("target_y")
+        pipe.get("target_direction")
+        target_pos = pipe.execute()
+
+        raw_x = target_pos[0]
+        raw_y = target_pos[1]
+        raw_direction = target_pos[2]
 
         x = float(raw_x) if raw_x is not None else None
         y = float(raw_y) if raw_y is not None else None
@@ -64,7 +76,8 @@ class Driver(ABC):
         """
         ...
 
-    def _get_robot_position(self) -> Position:
+    @staticmethod
+    def _get_robot_position(pipe: Pipeline) -> Position:
         """Récupère la position courante du robot depuis Redis.
 
         Returns:
@@ -73,14 +86,19 @@ class Driver(ABC):
         Raises:
             ValueError: Si une des clés de position est absente de Redis.
         """
-        raw_x = cast(str | None, self.redis.get("robot_x"))
-        raw_y = cast(str | None, self.redis.get("robot_y"))
-        raw_direction = cast(str | None, self.redis.get("robot_direction"))
+        pipe.get("robot_x")
+        pipe.get("robot_y")
+        pipe.get("robot_direction")
+        robot_pos = pipe.execute()
+
+        raw_x = robot_pos[0]
+        raw_y = robot_pos[1]
+        raw_direction = robot_pos[2]
 
         if None in [raw_x, raw_y, raw_direction]:
             raise ValueError("Position ou direction absente de Redis")
 
-        return Position(x=float(cast(str, raw_x)), y=float(cast(str, raw_y)), direction=float(cast(str, raw_direction)))
+        return Position(x=float(raw_x), y=float(raw_y), direction=float(raw_direction))
 
     def stop(self) -> None:
         """Arrête le driver : ferme la connexion Redis."""
@@ -88,4 +106,5 @@ class Driver(ABC):
 
     def has_target(self) -> bool:
         """Indique si une cible complète est présente dans Redis."""
-        return self._get_target_position() is not None
+        with self.redis.pipeline() as pipe:
+            return self._get_target_position(pipe) is not None
