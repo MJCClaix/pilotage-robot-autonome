@@ -13,10 +13,8 @@ class StrategyConfig:
 
     Attributes:
         movement_coeff: Coefficients de mouvement de chaque axe.
-        rc_control_dt: Pause entre deux itérations de RC Control (en secondes).
     """
     movement_coeff: MovementCoeffConfig
-    rc_control_dt: float
 
 
 class TrajectoryStrategy(ABC):

@@ -81,12 +81,3 @@ class Config(BaseModel):
         with open(yml_path, "r", encoding="utf-8") as f:
             config = yaml.safe_load(f)
         return cls(**config)
-
-    def save_to_yml(self, yml_path: Path) -> None:
-        """Sauvegarde la configuration dans un fichier YAML.
-
-        Args:
-            yml_path: Chemin vers le fichier de destination.
-        """
-        with open(yml_path, "w", encoding="utf-8") as f:
-            yaml.safe_dump(self.model_dump(), f, default_flow_style=False)

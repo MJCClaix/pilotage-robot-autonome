@@ -53,10 +53,7 @@ class TrajectoryCalculatorProcess(RobotProcess):
     def strategy(self) -> TrajectoryStrategy:
         """Stratégie de trajectoire, instanciée à la première utilisation."""
         if self._strategy is None:
-            strategy_config = StrategyConfig(
-                movement_coeff=self.config.movement_coeff,
-                rc_control_dt=self.config.others.rc_control_dt,
-            )
+            strategy_config = StrategyConfig(movement_coeff=self.config.movement_coeff)
             self._strategy = self._strategy_class(strategy_config)
             self.logger.info(f"Stratégie de trajectoire initialisée : {cast(TrajectoryStrategy, self._strategy).strategy_name}")
 

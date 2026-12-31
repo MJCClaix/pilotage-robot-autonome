@@ -6,8 +6,7 @@ import traceback
 from abc import ABC
 from dataclasses import asdict, astuple
 from enum import Enum
-from multiprocessing.managers import ListProxy
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 from colorama import init
 from pydantic.dataclasses import dataclass
@@ -37,11 +36,6 @@ class ProcessNames(str, Enum):
 # ============================================================================
 
 
-class DataclassInstance(Protocol):
-    """Protocole décrivant n'importe quelle instance de dataclass."""
-    __dataclass_fields__: dict
-
-
 class DataClassUtils[T](ABC):
     """Classe de base des dataclasses, avec des méthodes de copie et de conversion."""
     def copy(self, use_deepcopy: bool=True) -> DataClassUtils:
@@ -68,13 +62,6 @@ class Position(DataClassUtils):
     x: float
     y: float
     direction: float
-
-
-@dataclass(frozen=True)
-class Observation(DataClassUtils):
-    """Observation complète : position courante du robot et cible optionnelle."""
-    robot_position: Position
-    target_position: Position | None
 
 
 @dataclass(frozen=True)
@@ -163,4 +150,3 @@ def bind_context(record: Record) -> None:
 # ============================================================================
 
 type CommandBuffer = list[CommandBufferItem]
-type SharedCommandBuffer = ListProxy[CommandBufferItem]

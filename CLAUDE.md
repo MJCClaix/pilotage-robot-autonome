@@ -166,7 +166,6 @@ Position(x, y, direction)
 Command(forward, translate, rotate)
 CommandBufferItem(finish_time, command)
 AllCommandBuffers(forward, translate, rotate)
-Observation(robot_position, target_position)
 ```
 
 ### Logging
