@@ -8,6 +8,7 @@ from numpy.typing import NDArray
 from robot_autonome.trajectories.trajectory_strategy import TrajectoryStrategy
 from robot_autonome.utils import Position, AllCommandBuffers, CommandBuffer, CommandBufferItem
 
+# Commande maximale envoyée sur chaque axe
 MAX_FORWARD_SPEED: float = 255.0
 MAX_ROTATE_SPEED: float = 255.0
 
@@ -36,32 +37,31 @@ def compute_trajectory_core(
 ]:
     """Noyau de calcul compilé (numba) pour la stratégie TurnThenMove.
 
-    Regroupe plusieurs petits calculs pour réduire l'overhead d'appel et laisser
-    numba optimiser un bloc plus gros. La rotation puis l'avance se font à vitesse
-    maximale, puis ralentissent à l'approche de l'objectif.
+    La rotation, puis l'avance, se font à vitesse maximale et ralentissent à l'approche
+    de l'objectif.
 
     Retour (dans l'ordre) :
-    - target_distance        : distance euclidienne jusqu'à la cible
-    - target_direction       : angle vers la cible (radians)
-    - delta_angle            : écart angulaire à corriger (radians)
-    - rotate_finish_times    : temps de fin de chaque consigne de rotation (secondes)
-    - rotate_commands        : consignes de rotation successives (sans le signe)
-    - forward_finish_times   : temps de fin de chaque consigne d'avance, rotation comprise (secondes)
-    - forward_commands       : consignes d'avance successives
-    - angle_sign                   : signe de delta_angle (+1 / -1 / 0)
+        target_distance        : distance euclidienne jusqu'à la cible
+        target_direction       : angle vers la cible (radians)
+        delta_angle            : écart angulaire à corriger (radians)
+        rotate_finish_times    : temps de fin de chaque consigne de rotation (s)
+        rotate_commands        : consignes de rotation successives (sans le signe)
+        forward_finish_times   : temps de fin de chaque consigne d'avance, rotation comprise (s)
+        forward_commands       : consignes d'avance successives
+        angle_sign             : signe de delta_angle (+1 / -1 / 0)
     """
 
-    # 1) Target distance + direction
+    # 1) Distance et direction de la cible
     dx = x_target - x_position
     dy = y_target - y_position
     target_distance = sqrt(dx * dx + dy * dy)
     target_direction = atan2(dx, -dy)  # 0° : vers -Y, sens horaire positif
 
-    # 2) Delta angle (alignement vers la cible)
+    # 2) Écart angulaire vers la cible, ramené entre -pi et pi pour tourner du côté le plus court
     delta_angle = target_direction - current_direction_deg * pi / 180.0
     delta_angle = (delta_angle + pi) % (2 * pi) - pi
 
-    # Signe (même logique que `calculate_angle_sign`)
+    # Sens de rotation, nul si le robot est déjà aligné
     abs_delta_angle = abs(delta_angle)
     angle_sign = delta_angle / abs_delta_angle if abs_delta_angle > 1e-6 else 0.0
 
@@ -72,7 +72,7 @@ def compute_trajectory_core(
     # La décroissance est ensuite discrétisée (la première consigne couvre aussi la vitesse maximale).
     steps = np.arange(SLOWDOWN_STEPS, dtype=np.float64)
 
-    # 3) Rotation
+    # 3) Rotation (à 5° près, le robot est considéré comme aligné)
     rotate_finish_times = np.zeros(SLOWDOWN_STEPS)
     rotate_commands = np.zeros(SLOWDOWN_STEPS)
     deg = abs(delta_angle) * 180.0 / pi
@@ -83,7 +83,7 @@ def compute_trajectory_core(
         rotate_finish_times = cruise_time + step_time * (steps + 1)
         rotate_commands = command_speed * (1 - steps / SLOWDOWN_STEPS)
 
-    # 4) Avance, après la rotation
+    # 4) Avance, après la rotation (à moins de 10 unités, la cible est considérée comme atteinte)
     forward_finish_times = np.zeros(SLOWDOWN_STEPS)
     forward_commands = np.zeros(SLOWDOWN_STEPS)
     if target_distance >= 10:
@@ -106,10 +106,9 @@ def compute_trajectory_core(
 
 
 class TurnThenMoveStrategy(TrajectoryStrategy):
-    """Stratégie classique : rotation d'abord, puis avance (séquentiel).
+    """Stratégie tournant d'abord le robot vers la cible, puis avançant tout droit.
 
-    Cette stratégie tourne d'abord le robot pour l'aligner avec la cible,
-    puis l'avance tout droit sans translation latérale.
+    La direction de la cible est ignorée : le robot garde celle de son trajet.
     """
 
     @override
@@ -118,7 +117,7 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
         target_position: Position,
         robot_position: Position,
     ) -> AllCommandBuffers:
-        """Implémentation avec rotation séquentielle puis avance."""
+        """Calcule les buffers rotate et forward ; celui de translation reste vide."""
         forward_buffer: CommandBuffer = []
         translate_buffer: CommandBuffer = []
         rotate_buffer: CommandBuffer = []
@@ -143,13 +142,11 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
             float(self.config.movement_coeff.forward),
         )
 
-        # Construction des buffers : d'abord rotation, puis avance
-        # Rotation d'abord si l'angle delta est significatif
         for finish_time, command in zip(rotate_finish_times.tolist(), rotate_commands.tolist()):
             rotate_buffer.append(CommandBufferItem(finish_time=finish_time, command=command * angle_sign))
-        forward_buffer.append(CommandBufferItem(finish_time=float(rotate_finish_times[-1]), command=0))
 
-        # Puis avance après la rotation (décalée temporellement)
+        # Pas d'avance tant que la rotation n'est pas terminée
+        forward_buffer.append(CommandBufferItem(finish_time=float(rotate_finish_times[-1]), command=0))
         for finish_time, command in zip(forward_finish_times.tolist(), forward_commands.tolist()):
             forward_buffer.append(CommandBufferItem(finish_time=finish_time, command=command))
 
@@ -171,4 +168,5 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
     @property
     @override
     def strategy_name(self) -> str:
+        """Nom de la stratégie, affiché dans les logs."""
         return "TurnThenMove"

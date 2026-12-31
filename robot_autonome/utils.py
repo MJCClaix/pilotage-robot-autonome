@@ -26,34 +26,45 @@ init()  # IMPORTANT pour Windows CMD (active les codes ANSI dans le terminal)
 
 
 class ProcessNames(str, Enum):
+    """Noms des processus du programme."""
     RC_CONTROL = "RC contrôle"
     TRAJECTORY_CALCULATOR = "Trajectory calculator"
     MAIN = "Main"
 
 
+# ============================================================================
+# DATACLASSES
+# ============================================================================
+
+
 class DataclassInstance(Protocol):
+    """Protocole décrivant n'importe quelle instance de dataclass."""
     __dataclass_fields__: dict
 
 
 class DataClassUtils[T](ABC):
-    """Classe de base utilitaire pour les dataclasses avec méthode copy."""
+    """Classe de base des dataclasses, avec des méthodes de copie et de conversion."""
     def copy(self, use_deepcopy: bool=True) -> DataClassUtils:
+        """Retourne une copie de l'instance, profonde par défaut."""
         return copy.deepcopy(self) if use_deepcopy else copy.copy(self)
 
     def astuple(self: T) -> tuple[Any, ...]:
+        """Convertit récursivement l'instance en tuple."""
         return astuple(self)
 
     def aslist(self: T) -> list[Any]:
+        """Convertit l'instance en liste de ses valeurs."""
         return list(astuple(self))
 
     def asdict(self: T) -> dict[str, Any]:
+        """Convertit récursivement l'instance en dictionnaire."""
         return asdict(self)
 
 
 
 @dataclass(frozen=True)
 class Position(DataClassUtils):
-    """Position du robot (x, y, direction en degrés)."""
+    """Position sur la piste, avec une direction en degrés (0° : vers -Y, sens horaire positif)."""
     x: float
     y: float
     direction: float
@@ -69,25 +80,25 @@ class Observation(DataClassUtils):
 @dataclass(frozen=True)
 class Command(DataClassUtils):
     """Commande de mouvement : forward, translate, rotate."""
-    forward: float #float | None
-    translate: float #float | None
-    rotate: float #float | None
+    forward: float
+    translate: float
+    rotate: float
 
     def __bytes__(self) -> bytes:
-        #assert None not in (self.forward, self.translate, self.rotate)
+        """Encode la commande en trois int32 big-endian (parties décimales tronquées)."""
         return struct.pack(">iii", int(self.forward), int(self.translate), int(self.rotate))
 
 
 @dataclass(frozen=True)
 class CommandBufferItem(DataClassUtils):
-    """Item de buffer de commande avec temps de fin et valeur."""
+    """Consigne d'un axe, active jusqu'à finish_time (en secondes depuis le début du buffer)."""
     finish_time: float
     command: float
 
 
 @dataclass(frozen=True)
 class AllCommandBuffers(DataClassUtils):
-    """Ensemble des buffers de commandes pour tous les axes."""
+    """Buffers de commandes des trois axes, exécutés en parallèle."""
     forward: CommandBuffer
     translate: CommandBuffer
     rotate: CommandBuffer
@@ -137,6 +148,7 @@ def bind_context(record: Record) -> None:
 
     cls = record["extra"].get("cls")
 
+    # Code exécuté hors de toute fonction
     if func == "<module>":
         func = "main"
 
@@ -147,7 +159,7 @@ def bind_context(record: Record) -> None:
 
 
 # ============================================================================
-# TYPES ALIAS
+# ALIAS DE TYPES
 # ============================================================================
 
 type CommandBuffer = list[CommandBufferItem]

@@ -9,11 +9,13 @@ from robot_autonome.utils import AllCommandBuffers, ProcessNames, CommandBuffer,
 class RCControlProcess(RobotProcess):
     """Processus d'exécution des commandes sur le robot.
 
-    Lit les buffers de commandes, extrait la consigne courante et l'applique
-    au robot via le driver, à la cadence définie par ``others.rc_control_dt``.
+    Lit les buffers de commandes, extrait la consigne courante de chaque axe et l'envoie
+    au robot via le driver, avec une pause de ``others.rc_control_dt`` secondes entre
+    deux itérations.
     """
 
     def __init__(self, shared: SharedResources, config: ProcessConfig) -> None:
+        """Initialise le processus avec une commande nulle et sans buffers."""
         super().__init__(shared, config)
         self._buffer_start_time = time.time()
         self._previous_buffers: AllCommandBuffers | None = None
@@ -23,30 +25,36 @@ class RCControlProcess(RobotProcess):
 
     @property
     def previous_buffers(self) -> AllCommandBuffers:
+        """Derniers buffers reçus, pour détecter un changement de trajectoire."""
         assert self._previous_buffers is not None
         return self._previous_buffers
 
     @previous_buffers.setter
     def previous_buffers(self, buffers: AllCommandBuffers) -> None:
+        """Mémorise les derniers buffers reçus."""
         self._previous_buffers = buffers
 
     @property
     def current_buffers(self) -> AllCommandBuffers:
+        """Buffers en cours d'exécution."""
         assert self._current_buffers is not None
         return self._current_buffers
 
     @current_buffers.setter
     def current_buffers(self, buffers: AllCommandBuffers) -> None:
+        """Remplace les buffers en cours d'exécution."""
         self._current_buffers = buffers
 
     @override
     @property
     def process_name(self) -> ProcessNames:
+        """Nom du processus RC Control."""
         return ProcessNames.RC_CONTROL
 
     @override
     @property
     def exit_code_on_error(self) -> int:
+        """Code signalant un plantage de RC Control."""
         return 2
 
     @staticmethod
@@ -55,19 +63,17 @@ class RCControlProcess(RobotProcess):
             current_time: float,
             buffer_start_time: float,
     ) -> float:
-        """Retourne la consigne courante depuis un buffer temporel (récursif).
+        """Retourne la consigne courante d'un buffer (récursif).
 
-        Consomme (pop) les items dont le temps de fin (finish_time) est dépassé par rapport
-        au temps courant, puis retourne la valeur du premier item encore actif.
-        Retourne 0.0 si le buffer est vide ou tous les items sont expirés.
+        Retire du buffer les items expirés jusqu'à trouver le premier encore actif.
 
         Args:
-            buffer: Buffer temporel de commandes.
+            buffer: Buffer de commandes d'un axe, modifié sur place.
             current_time: Temps courant (en secondes).
             buffer_start_time: Temps auquel le buffer a commencé à être appliqué.
 
         Returns:
-            La valeur de commande du premier item actif, ou 0.0.
+            La commande du premier item actif, ou 0.0 s'il n'y en a plus.
         """
         if len(buffer) == 0:
             return 0.0
@@ -77,13 +83,13 @@ class RCControlProcess(RobotProcess):
         return RCControlProcess.get_active_command(buffer, current_time, buffer_start_time)
 
     def _initialize_buffers(self) -> None:
-        """Capture initiale des buffers pour détecter les changements de consigne."""
+        """Capture les buffers initiaux, pour détecter ensuite les changements."""
         self._buffer_start_time = time.time()
         with self.shared.command_buffers_lock:
             self.previous_buffers = AllCommandBuffers(**copy.deepcopy(dict(self.shared.command_buffers)))
 
     def _update_buffers(self) -> None:
-        """Lit les buffers partagés et détecte les changements."""
+        """Lit les buffers partagés et relance le chronomètre s'ils ont changé."""
         with self.shared.command_buffers_lock:
             self.current_buffers = AllCommandBuffers(**copy.deepcopy(dict(self.shared.command_buffers)))
 
@@ -92,17 +98,20 @@ class RCControlProcess(RobotProcess):
             self.previous_buffers = self.current_buffers.copy(use_deepcopy=True)
 
     def _send_command(self, commands: Command) -> None:
+        """Envoie la commande au robot, seulement si elle a changé."""
         if commands != self.previous_command:
             self.driver.send_command(commands)
             self.previous_command = commands
 
     @override
     def stop(self) -> None:
+        """Demande l'arrêt des autres processus et ferme le driver."""
         self.shared.stop_event.set()
         self.driver.stop()
 
     @override
     def _run_impl(self) -> None:
+        """Envoie en boucle la consigne courante, ou une commande nulle sans cible."""
         self._initialize_buffers()
         running = self.driver.send_command(Command(0, 0, 0))
 

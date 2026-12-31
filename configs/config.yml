@@ -21,6 +21,7 @@ protocols:
     host: "127.0.0.1"
     port: 80
 
+# Coefficients mesurés par robot_autonome/motor_calibration_scales.py
 movement_coeff:
   forward: 0.5
   translate: 0.5

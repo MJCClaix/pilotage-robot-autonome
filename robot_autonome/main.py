@@ -13,12 +13,15 @@ from robot_autonome.trajectories import TrajectoryStrategies
 from robot_autonome.utils import AllCommandBuffers, CommandBufferItem, bind_context
 
 CONFIG_FILE = Path(__file__).parent.parent / "configs" / "config.yml"
+# Driver et stratégie utilisés, à choisir dans les énumérations Drivers et TrajectoryStrategies
 driver_class = Drivers.WIFI.value
 trajectory_strategy_class = TrajectoryStrategies.FORWARD_AND_TRANSLATE.value
 
 log_dir_path = Path(__file__).parent.parent / "logs"
 log_dir_path.mkdir(parents=True, exist_ok=True)
 
+# Configuration au niveau du module, et non dans main() : sous Windows, chaque processus
+# enfant réimporte ce fichier, ce qui y configure aussi le logger
 logger.remove()
 logger.configure(patcher=bind_context)
 logger.add(
@@ -53,9 +56,9 @@ logger.add(
 def main() -> None:
     """Point d'entrée principal du programme.
 
-    Initialise le manager multiprocessing, crée les ressources partagées,
-    lance les processus de contrôle RC et de calcul de trajectoire,
-    puis attend leur terminaison avant de nettoyer Redis.
+    Crée les ressources partagées, lance les processus de calcul de trajectoire
+    et de contrôle RC, attend leur fin, puis vide la base Redis. Le programme se
+    termine avec le code 0, ou -1 si un des processus a planté.
     """
     logger.info("Initialisation du manager et des variables partagées...")
 
@@ -64,6 +67,7 @@ def main() -> None:
     stop_event = mp.Event()
     process_exit_code = manager.Value("i", 0)
     
+    # Consignes nulles en attendant la première trajectoire
     command_buffers = manager.dict()
     command_buffers.update(
         AllCommandBuffers(
@@ -101,11 +105,13 @@ def main() -> None:
         trajectory_calculator_process.join()
         rc_control_process.join()
     except KeyboardInterrupt:
+        # Ctrl+C : arrêt normal, on laisse les processus se terminer proprement
         stop_event.set()
         process_exit_code.set(0)
         trajectory_calculator_process.join()
         rc_control_process.join()
 
+    # Efface la position et la cible, pour ne pas les réutiliser au prochain lancement
     config = Config.load_from_yml(CONFIG_FILE)
     redis = StrictRedis(host=config.redis.host, port=config.redis.port, db=config.redis.db,
                                  decode_responses=True)

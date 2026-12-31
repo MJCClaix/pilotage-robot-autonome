@@ -9,9 +9,11 @@ from robot_autonome.utils import Position, AllCommandBuffers
 
 @dataclass
 class StrategyConfig:
-    """Configuration pour les stratégies de trajectoire.
+    """Configuration des stratégies de trajectoire.
 
-    Contient les paramètres de mouvement nécessaires aux stratégies.
+    Attributes:
+        movement_coeff: Coefficients de mouvement de chaque axe.
+        rc_control_dt: Pause entre deux itérations de RC Control (en secondes).
     """
     movement_coeff: MovementCoeffConfig
     rc_control_dt: float
@@ -28,7 +30,7 @@ class TrajectoryStrategy(ABC):
         """Initialise la stratégie avec sa configuration.
 
         Args:
-            config: Configuration de la stratégie (coefficients, facteurs, etc.)
+            config: Configuration de la stratégie.
         """
         self.config = config
         self.logger = logger.bind(cls=self.__class__.__name__)
@@ -42,16 +44,16 @@ class TrajectoryStrategy(ABC):
         """Calcule les buffers de commandes pour atteindre la cible.
 
         Args:
-            target_position: Position cible (x, y, direction)
-            robot_position: Position courante du robot
+            target_position: Position cible.
+            robot_position: Position courante du robot.
 
         Returns:
-            AllCommandBuffers contenant les buffers forward, translate, rotate
+            Buffers de commandes des trois axes.
         """
         pass
 
     @property
     @abstractmethod
     def strategy_name(self) -> str:
-        """Nom explicite de la stratégie pour les logs."""
+        """Nom de la stratégie, affiché dans les logs."""
         pass

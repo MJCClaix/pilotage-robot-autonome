@@ -7,9 +7,9 @@ from robot_autonome.config_manager import Config
 from robot_autonome.drivers.driver import Driver
 from robot_autonome.utils import ProcessNames, Command
 
-SYNC = b"\xaa\x55"
-DEVICE_ID = 0x52
-ACK_SIZE = 5
+SYNC = b"\xaa\x55"  # octets de début de trame
+DEVICE_ID = 0x52  # destinataire des trames (le robot)
+ACK_SIZE = 5  # en octets
 ACK_TIMEOUT = 1.0  # en secondes
 
 
@@ -23,6 +23,7 @@ class WifiDriver(Driver):
     """
 
     def __init__(self, config: Config, process_name: Literal[ProcessNames.TRAJECTORY_CALCULATOR, ProcessNames.RC_CONTROL]):
+        """Se connecte au robot en TCP (RC Control uniquement)."""
         super().__init__(config, process_name)
 
         if process_name == ProcessNames.RC_CONTROL:
@@ -39,6 +40,12 @@ class WifiDriver(Driver):
 
     @override
     def _send_command(self, command: Command) -> bool:
+        """Envoie la commande et attend l'ACK du robot.
+
+        Raises:
+            ConnectionError: Si l'ACK est absent ou incorrect.
+            TimeoutError: Si le robot ne répond pas avant ACK_TIMEOUT.
+        """
         self.tcp_client.sendall(self._build_frame(struct.pack(
             ">BBhhh", DEVICE_ID, self.sequence, int(command.forward), int(command.translate), int(command.rotate),
         )))
@@ -46,11 +53,13 @@ class WifiDriver(Driver):
         if self.ack_reader.read(ACK_SIZE) != self._build_frame(bytes([self.sequence])):
             raise ConnectionError("ACK absent ou incorrect")
 
+        # Le numéro de séquence tient sur un octet
         self.sequence = (self.sequence + 1) % 256
         return True
 
     @override
     def stop(self) -> None:
+        """Ferme les connexions Redis et TCP."""
         super().stop()
         if self.process_name == ProcessNames.RC_CONTROL:
             self.tcp_client.shutdown(socket.SHUT_RDWR)

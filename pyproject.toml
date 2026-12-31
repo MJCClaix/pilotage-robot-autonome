@@ -21,7 +21,7 @@ dependencies = [
     "numpy>=2.5.5",
 ]
 
-# uv : projet applicatif
+# Application lancée depuis le dépôt (python -m robot_autonome.main), non installée comme package
 [tool.uv]
 package = false
 

@@ -8,6 +8,7 @@ from numpy.typing import NDArray
 from robot_autonome.trajectories.trajectory_strategy import TrajectoryStrategy
 from robot_autonome.utils import Position, AllCommandBuffers, CommandBuffer, CommandBufferItem
 
+# Commande maximale envoyée sur chaque axe
 MAX_FORWARD_SPEED: float = 255.0
 MAX_TRANSLATE_SPEED: float = 255.0
 
@@ -34,7 +35,7 @@ def compute_trajectory_core(
 ]:
     """Noyau de calcul compilé (numba) pour la stratégie ForwardAndTranslate.
 
-    Calcule les consignes, leurs temps de fin et les directions pour les axes forward et
+    Calcule les consignes, leurs temps de fin et leur signe pour les axes forward et
     translate. Chaque axe avance à vitesse maximale, puis ralentit dans SLOWDOWN_DISTANCE.
 
     Retour (dans l'ordre) :
@@ -94,10 +95,10 @@ def compute_trajectory_core(
 
 
 class ForwardAndTranslate(TrajectoryStrategy):
-    """Stratégie moderne : mouvement mixte simultané.
+    """Stratégie avançant et translatant en même temps, sans tourner le robot.
 
-    Cette stratégie calcule les mouvements d'avance et de translation indépendamment
-    et les exécute simultanément pour un mouvement plus naturel et rapide.
+    Les deux axes sont calculés indépendamment : chacun s'arrête quand sa propre
+    distance est parcourue. La direction de la cible est ignorée.
     """
 
     @override
@@ -106,7 +107,7 @@ class ForwardAndTranslate(TrajectoryStrategy):
         target_position: Position,
         robot_position: Position,
     ) -> AllCommandBuffers:
-        """Implémentation avec axes indépendants (forward + translate simultanés)."""
+        """Calcule les buffers forward et translate ; celui de rotation reste vide."""
 
         forward_buffer: CommandBuffer = []
         translate_buffer: CommandBuffer = []
@@ -132,7 +133,7 @@ class ForwardAndTranslate(TrajectoryStrategy):
             float(self.config.movement_coeff.translate),
         )
 
-        # Construction des buffers simultanément (mouvement mixte)
+        # Les deux buffers démarrent en même temps
         for finish_time, command in zip(translate_finish_times.tolist(), translate_commands.tolist()):
             translate_buffer.append(CommandBufferItem(finish_time=finish_time, command=command * translate_dir))
 
@@ -160,4 +161,5 @@ class ForwardAndTranslate(TrajectoryStrategy):
     @property
     @override
     def strategy_name(self) -> str:
+        """Nom de la stratégie, affiché dans les logs."""
         return "MixedMovement"

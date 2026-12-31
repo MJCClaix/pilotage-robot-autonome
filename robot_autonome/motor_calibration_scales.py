@@ -8,11 +8,22 @@ from robot_autonome.utils import Command, ProcessNames
 
 driver_class = Drivers.WIFI.value
 
-SPEED = 100
+SPEED = 100  # commande envoyée pendant les mesures
 DURATION = 2  # durée de chaque mesure, en secondes
 STOP_DURATION = 1  # attente de l'arrêt complet du robot après chaque mesure, en secondes
 
 def calibrate(command: Command, rc_driver: Driver, tc_driver: Driver, rotate: bool = False) -> float:
+    """Mesure le coefficient de mouvement d'un axe en faisant bouger le robot.
+
+    Args:
+        command: Commande à mesurer, avec un seul axe à SPEED.
+        rc_driver: Driver qui envoie les commandes.
+        tc_driver: Driver qui lit la position du robot.
+        rotate: True pour mesurer un angle, False pour une distance.
+
+    Returns:
+        SPEED divisé par la vitesse mesurée (en unités/s, ou en °/s pour la rotation).
+    """
     start_position = tc_driver.get_robot_position()
     end_position = start_position
     traveled_angle = 0.0
@@ -36,7 +47,9 @@ def calibrate(command: Command, rc_driver: Driver, tc_driver: Driver, rotate: bo
     return SPEED / max(traveled_distance / elapsed_time, 1e-4)
 
 def main():
+    """Mesure puis affiche les coefficients des trois axes, à reporter dans configs/config.yml."""
     config = Config.load_from_yml(Path(__file__).parent.parent / "configs" / "config.yml")
+    # Deux drivers, car les méthodes disponibles dépendent du processus déclaré
     rc_driver = driver_class(config=config, process_name=ProcessNames.RC_CONTROL)
     tc_driver = driver_class(config=config, process_name=ProcessNames.TRAJECTORY_CALCULATOR)
 

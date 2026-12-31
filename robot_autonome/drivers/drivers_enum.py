@@ -5,6 +5,7 @@ from robot_autonome.drivers.driver_classes import SerialDriver, I2CDriver, Bluet
 
 
 class Drivers(Enum):
+    """Énumération des drivers de communication disponibles."""
     value: type[Driver]
 
     SERIAL = SerialDriver

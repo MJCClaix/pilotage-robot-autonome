@@ -9,13 +9,20 @@ from robot_autonome.utils import ProcessNames, Position, Command
 
 
 class Driver(ABC):
-    """Classe abstraite pour gérer la communication avec le robot.
+    """Classe abstraite pour gérer la communication avec le robot et l'accès à Redis.
 
-    Les méthodes disponibles dépendent du processus appelant (trajectory ou RC control).
-    Les méthodes conditionnelles sont assignées dans __init__ ; appeler une méthode
-    non assignée pour le processus actuel lèvera AttributeError immédiatement.
+    Les méthodes publiques dépendent du processus appelant et sont assignées dans
+    __init__ ; appeler celle d'un autre processus lève AttributeError :
+        RC_CONTROL            : send_command
+        TRAJECTORY_CALCULATOR : get_robot_position, get_target_position
     """
     def __init__(self, config: Config, process_name: Literal[ProcessNames.TRAJECTORY_CALCULATOR, ProcessNames.RC_CONTROL]):
+        """Ouvre la connexion Redis et expose les méthodes du processus appelant.
+
+        Args:
+            config: Configuration globale du système.
+            process_name: Processus qui utilise le driver.
+        """
         self.config = config
         self.process_name = process_name
         self.logger = logger.bind(cls=self.__class__.__name__)
@@ -34,7 +41,7 @@ class Driver(ABC):
         """Récupère la position cible depuis Redis.
 
         Returns:
-            Position cible (x, y, direction), ou None si elle est absente ou incomplète.
+            Position cible, ou None si elle est absente ou incomplète.
         """
         raw_x = cast(str | None, self.redis.get("target_x"))
         raw_y = cast(str | None, self.redis.get("target_y"))
@@ -50,7 +57,7 @@ class Driver(ABC):
         """Envoie une commande de mouvement au robot.
 
         Args:
-            command: Commande à envoyer (forward, translate, rotate).
+            command: Commande à envoyer.
 
         Returns:
             True si le robot est toujours actif, False sinon.
@@ -61,7 +68,7 @@ class Driver(ABC):
         """Récupère la position courante du robot depuis Redis.
 
         Returns:
-            Position courante (x, y, direction).
+            Position courante du robot.
 
         Raises:
             ValueError: Si une des clés de position est absente de Redis.
@@ -80,5 +87,5 @@ class Driver(ABC):
         self.redis.close()
 
     def has_target(self) -> bool:
-        """Vérifie si une cible est définie et accessible."""
+        """Indique si une cible complète est présente dans Redis."""
         return self._get_target_position() is not None

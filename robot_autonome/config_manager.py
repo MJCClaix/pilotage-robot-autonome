@@ -12,7 +12,7 @@ class RedisConfig(BaseModel):
 
 
 class SerialConfig(BaseModel):
-    """Configuration du port série."""
+    """Configuration du port série (timeout en secondes)."""
     port_name: str
     baud_rate: int
     timeout: float
@@ -45,7 +45,11 @@ class ProtocolsConfig(BaseModel):
 
 
 class MovementCoeffConfig(BaseModel):
-    """Coefficients de mise à l'échelle des mouvements par axe."""
+    """Coefficients de mouvement par axe.
+
+    Un coefficient est la commande nécessaire pour avancer à 1 unité/s (ou tourner
+    à 1 °/s) : durée d'un mouvement = distance * coefficient / commande.
+    """
     forward: float = 1.0
     translate: float = 1.0
     rotate: float = 1.0
