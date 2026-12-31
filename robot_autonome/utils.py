@@ -8,7 +8,7 @@ from pydantic.dataclasses import dataclass
 from dataclasses import asdict, astuple
 from enum import Enum
 from multiprocessing.managers import ListProxy
-from typing import Optional, TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from colorama import init
 from pygments import highlight
@@ -63,15 +63,15 @@ class Position(DataClassUtils):
 class Observation(DataClassUtils):
     """Observation complète : position courante du robot et cible optionnelle."""
     robot_position: Position
-    target_position: Optional[Position]
+    target_position: Position | None
 
 
 @dataclass(frozen=True)
 class Command(DataClassUtils):
     """Commande de mouvement : forward, translate, rotate."""
-    forward: float #Optional[float]
-    translate: float #Optional[float]
-    rotate: float #Optional[float]
+    forward: float #float | None
+    translate: float #float | None
+    rotate: float #float | None
 
     def __bytes__(self) -> bytes:
         #assert None not in (self.forward, self.translate, self.rotate)

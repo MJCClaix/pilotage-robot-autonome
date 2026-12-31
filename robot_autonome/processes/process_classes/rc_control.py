@@ -1,6 +1,6 @@
 import copy
 import time
-from typing import Optional, override
+from typing import override
 
 from ..robot_process import RobotProcess, SharedResources, ProcessConfig
 from robot_autonome.utils import AllCommandBuffers, ProcessNames, CommandBuffer, Command
@@ -16,8 +16,8 @@ class RCControlProcess(RobotProcess):
     def __init__(self, shared: SharedResources, config: ProcessConfig) -> None:
         super().__init__(shared, config)
         self._buffer_start_time = time.time()
-        self._previous_buffers: Optional[AllCommandBuffers] = None
-        self._current_buffers: Optional[AllCommandBuffers] = None
+        self._previous_buffers: AllCommandBuffers | None = None
+        self._current_buffers: AllCommandBuffers | None = None
 
         self.previous_command: Command = Command(0, 0, 0)
 

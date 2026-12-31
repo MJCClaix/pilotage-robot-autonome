@@ -1,5 +1,5 @@
 import time
-from typing import cast, Optional, override
+from typing import cast, override
 
 from robot_autonome.trajectories import TrajectoryStrategy, StrategyConfig
 from robot_autonome.utils import LoggerUtils
@@ -16,9 +16,9 @@ class TrajectoryCalculatorProcess(RobotProcess):
 
     def __init__(self, shared: SharedResources, config: ProcessConfig, strategy_class: type[TrajectoryStrategy]) -> None:
         super().__init__(shared, config, daemon=True)
-        self._robot_position: Optional[Position] = None
+        self._robot_position: Position | None = None
         self._strategy_class = strategy_class
-        self._strategy: Optional[TrajectoryStrategy] = None
+        self._strategy: TrajectoryStrategy | None = None
 
     @override
     @property

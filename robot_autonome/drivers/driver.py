@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Literal, Optional, cast
+from typing import Literal, cast
 
 from loguru import logger
 from redis import StrictRedis
@@ -30,15 +30,15 @@ class Driver(ABC):
                 self.get_robot_position = self._get_robot_position
                 self.get_target_position = self._get_target_position
 
-    def _get_target_position(self) -> Optional[Position]:
+    def _get_target_position(self) -> Position | None:
         """Récupère la position cible depuis Redis.
 
         Returns:
             Position cible (x, y, direction), ou None si elle est absente ou incomplète.
         """
-        raw_x = cast(Optional[str], self.redis.get("target_x"))
-        raw_y = cast(Optional[str], self.redis.get("target_y"))
-        raw_direction = cast(Optional[str], self.redis.get("target_direction"))
+        raw_x = cast(str | None, self.redis.get("target_x"))
+        raw_y = cast(str | None, self.redis.get("target_y"))
+        raw_direction = cast(str | None, self.redis.get("target_direction"))
 
         x = float(raw_x) if raw_x is not None else None
         y = float(raw_y) if raw_y is not None else None
@@ -66,9 +66,9 @@ class Driver(ABC):
         Raises:
             ValueError: Si une des clés de position est absente de Redis.
         """
-        raw_x = cast(Optional[str], self.redis.get("robot_x"))
-        raw_y = cast(Optional[str], self.redis.get("robot_y"))
-        raw_direction = cast(Optional[str], self.redis.get("robot_direction"))
+        raw_x = cast(str | None, self.redis.get("robot_x"))
+        raw_y = cast(str | None, self.redis.get("robot_y"))
+        raw_direction = cast(str | None, self.redis.get("robot_direction"))
 
         if None in [raw_x, raw_y, raw_direction]:
             raise ValueError("Position ou direction absente de Redis")

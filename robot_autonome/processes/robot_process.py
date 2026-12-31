@@ -6,7 +6,7 @@ from multiprocessing import Process
 from multiprocessing.managers import ValueProxy, DictProxy
 from multiprocessing.synchronize import Lock as MpLock, Event as MpEvent
 from pathlib import Path
-from typing import Optional, TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast
 
 from loguru import logger
 
@@ -47,10 +47,10 @@ class RobotProcess(Process, ABC):
         self._config_path = config.config_file_path
         self._driver_class = config.driver_class
 
-        self._config: Optional[Config] = None
-        self._driver: Optional[Driver] = None
+        self._config: Config | None = None
+        self._driver: Driver | None = None
 
-        self._logger: Optional[Logger] = None
+        self._logger: Logger | None = None
 
     @property
     def logger(self) -> Logger:
