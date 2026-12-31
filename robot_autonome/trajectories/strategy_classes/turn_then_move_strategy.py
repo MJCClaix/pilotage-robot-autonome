@@ -8,11 +8,11 @@ from numpy.typing import NDArray
 from robot_autonome.utils import Position, AllCommandBuffers, CommandBuffer, CommandBufferItem
 from ..trajectory_strategy import TrajectoryStrategy
 
-MAX_FORWARD_SPEED: float = 5.0
-MAX_ROTATE_SPEED: float = 100.0
+MAX_FORWARD_SPEED: float = 255.0
+MAX_ROTATE_SPEED: float = 255.0
 
 # Distance à la cible à partir de laquelle l'avance ralentit
-SLOWDOWN_DISTANCE: float = 50.0
+SLOWDOWN_DISTANCE: float = 255.0
 # Écart angulaire (en degrés) à partir duquel la rotation ralentit
 SLOWDOWN_ANGLE: float = 30.0
 # Nombre de consignes décroissantes dans la zone de ralentissement
