@@ -8,8 +8,6 @@ from numpy.typing import NDArray
 from src.utils import Position, AllCommandBuffers, CommandBuffer, CommandBufferItem
 from ..trajectory_strategy import TrajectoryStrategy
 
-DEBUG = False
-
 MAX_FORWARD_SPEED: float = 5.0
 MAX_ROTATE_SPEED: float = 100.0
 
@@ -57,7 +55,7 @@ def compute_trajectory_core(
     dx = x_target - x_position
     dy = y_target - y_position
     target_distance = sqrt(dx * dx + dy * dy)
-    target_direction = atan2(dy, dx)
+    target_direction = atan2(dx, -dy)  # 0° : vers -Y, sens horaire positif
 
     # 2) Delta angle (alignement vers la cible)
     delta_angle = target_direction - current_direction_deg * pi / 180.0
@@ -155,15 +153,14 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
         for finish_time, command in zip(forward_finish_times.tolist(), forward_commands.tolist()):
             forward_buffer.append(CommandBufferItem(finish_time=finish_time, command=command))
 
-        if DEBUG:
-            self.logger.debug(
-                f"""Stratégie {self.strategy_name}:
-                   target position : {target_position.x} {target_position.y}
-                   target distance : {target_distance}
-                   delta angle : {delta_angle}
-                   buffer rotate  : {rotate_buffer}
-                   buffer forward : {forward_buffer}"""
-            )
+        self.logger.debug(
+            f"""Stratégie {self.strategy_name}:
+               target position : {target_position.x} {target_position.y}
+               target distance : {target_distance}
+               delta angle : {delta_angle}
+               buffer rotate  : {rotate_buffer}
+               buffer forward : {forward_buffer}"""
+        )
 
         return AllCommandBuffers(
             forward=forward_buffer,

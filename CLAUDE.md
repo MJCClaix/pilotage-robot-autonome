@@ -109,7 +109,7 @@ Agents are parallelizable or perform subtasks completely different from the main
 ### Redis Keys
 
 This project only **reads** the pose and the target; an external program must write them:
-- `robot_x`, `robot_y`, `robot_direction` — current robot pose
+- `robot_x`, `robot_y`, `robot_direction` — current robot pose (direction in degrees: 0° faces -Y, clockwise on screen is positive)
 - `target_x`, `target_y`, `target_direction` — target position
 
 Without a complete target, RC Control sends zero commands. Without a complete pose, no trajectory is computed. `main.py` flushes the Redis database on shutdown.
