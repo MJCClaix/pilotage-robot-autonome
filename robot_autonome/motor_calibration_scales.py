@@ -2,11 +2,11 @@ import time
 from math import sqrt
 from pathlib import Path
 
-from src.config_manager import Config
-from src.drivers import Driver
-from src.drivers import Drivers
-from src.utils import Command
-from src.utils import ProcessNames
+from robot_autonome.config_manager import Config
+from robot_autonome.drivers import Driver
+from robot_autonome.drivers import Drivers
+from robot_autonome.utils import Command
+from robot_autonome.utils import ProcessNames
 
 driver_class = Drivers.WIFI.value
 

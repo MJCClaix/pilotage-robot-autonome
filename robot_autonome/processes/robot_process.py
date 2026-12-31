@@ -10,9 +10,9 @@ from typing import Optional, TYPE_CHECKING, cast
 
 from loguru import logger
 
-from src.config_manager import Config
-from src.drivers import Driver
-from src.utils import CommandBufferItem, ProcessNames, LoggerUtils
+from robot_autonome.config_manager import Config
+from robot_autonome.drivers import Driver
+from robot_autonome.utils import CommandBufferItem, ProcessNames, LoggerUtils
 
 if TYPE_CHECKING:
     from loguru import Logger

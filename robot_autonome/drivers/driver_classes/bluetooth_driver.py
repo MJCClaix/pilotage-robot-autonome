@@ -4,8 +4,8 @@ from typing import Literal, override
 
 from bleak import BleakClient
 
-from src.config_manager import Config
-from src.utils import ProcessNames, Command
+from robot_autonome.config_manager import Config
+from robot_autonome.utils import ProcessNames, Command
 
 from ..driver import Driver
 

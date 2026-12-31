@@ -6,14 +6,14 @@ import time
 from loguru import logger
 from redis import StrictRedis
 
-from src.config_manager import Config
-from src.drivers import Drivers
-from src.processes import ProcessConfig, SharedResources
-from src.processes import RCControlProcess
-from src.processes import TrajectoryCalculatorProcess
-from src.trajectories import TrajectoryStrategies
-from src.utils import bind_context
-from src.utils import AllCommandBuffers, CommandBufferItem
+from robot_autonome.config_manager import Config
+from robot_autonome.drivers import Drivers
+from robot_autonome.processes import ProcessConfig, SharedResources
+from robot_autonome.processes import RCControlProcess
+from robot_autonome.processes import TrajectoryCalculatorProcess
+from robot_autonome.trajectories import TrajectoryStrategies
+from robot_autonome.utils import bind_context
+from robot_autonome.utils import AllCommandBuffers, CommandBufferItem
 
 CONFIG_FILE = Path(__file__).parent.parent / "configs" / "config.yml"
 driver_class = Drivers.WIFI.value

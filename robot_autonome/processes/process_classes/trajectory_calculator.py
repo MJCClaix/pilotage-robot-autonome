@@ -1,9 +1,9 @@
 import time
 from typing import cast, Optional, override
 
-from src.trajectories import TrajectoryStrategy, StrategyConfig
-from src.utils import LoggerUtils
-from src.utils import Position, ProcessNames, AllCommandBuffers
+from robot_autonome.trajectories import TrajectoryStrategy, StrategyConfig
+from robot_autonome.utils import LoggerUtils
+from robot_autonome.utils import Position, ProcessNames, AllCommandBuffers
 from ..robot_process import RobotProcess, SharedResources, ProcessConfig
 
 

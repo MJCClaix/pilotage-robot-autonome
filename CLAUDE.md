@@ -15,13 +15,13 @@ Python 3.13 autonomous robot control system for a robotics club. Drives real har
 
 ```bash
 # Run the project
-uv run python -m src.main
+uv run python -m robot_autonome.main
 
 # Calibrate movement coefficients (moves the real robot)
-uv run python -m src.motor_calibration_scales
+uv run python -m robot_autonome.motor_calibration_scales
 
 # Type-check
-uv run mypy src/
+uv run mypy robot_autonome/
 
 # Install dependencies
 uv sync
@@ -98,7 +98,7 @@ Agents are parallelizable or perform subtasks completely different from the main
 
 ## Architecture
 
-`src/main.py` spawns and coordinates two processes, both subclasses of `RobotProcess`:
+`robot_autonome/main.py` spawns and coordinates two processes, both subclasses of `RobotProcess`:
 
 1. **Trajectory Calculator** (`TrajectoryCalculatorProcess`) — Reads the robot pose and the target from Redis, then computes timed command buffers (forward/translate/rotate axes) with the selected trajectory strategy.
 
@@ -139,27 +139,27 @@ Each strategy subclasses `TrajectoryStrategy` and implements `compute()`, with i
 
 In both, the Numba core (`compute_trajectory_core`) plans a move at maximum speed followed by a linear slowdown near the target, discretized into `SLOWDOWN_STEPS` buffer items. The slowdown settings are constants at the top of each strategy file.
 
-The driver and the strategy are selected by the `driver_class` and `trajectory_strategy_class` constants at the top of `src/main.py`.
+The driver and the strategy are selected by the `driver_class` and `trajectory_strategy_class` constants at the top of `robot_autonome/main.py`.
 
 ### Key Files
 
 | File | Role |
 |------|------|
-| `src/main.py` | Entry point; configures logging, spawns and coordinates the processes |
-| `src/motor_calibration_scales.py` | Script measuring the movement coefficients on the real robot |
-| `src/processes/robot_process.py` | `RobotProcess` base class, `SharedResources`, `ProcessConfig` |
-| `src/processes/process_classes/` | `TrajectoryCalculatorProcess` and `RCControlProcess` |
-| `src/drivers/driver.py` | `Driver` base class and Redis access |
-| `src/drivers/driver_classes/` | One file per communication driver |
-| `src/trajectories/trajectory_strategy.py` | `TrajectoryStrategy` base class and `StrategyConfig` |
-| `src/trajectories/strategy_classes/` | One file per trajectory strategy |
-| `src/utils.py` | Core dataclasses, logging helpers |
-| `src/config_manager.py` | Pydantic-validated YAML config loader |
+| `robot_autonome/main.py` | Entry point; configures logging, spawns and coordinates the processes |
+| `robot_autonome/motor_calibration_scales.py` | Script measuring the movement coefficients on the real robot |
+| `robot_autonome/processes/robot_process.py` | `RobotProcess` base class, `SharedResources`, `ProcessConfig` |
+| `robot_autonome/processes/process_classes/` | `TrajectoryCalculatorProcess` and `RCControlProcess` |
+| `robot_autonome/drivers/driver.py` | `Driver` base class and Redis access |
+| `robot_autonome/drivers/driver_classes/` | One file per communication driver |
+| `robot_autonome/trajectories/trajectory_strategy.py` | `TrajectoryStrategy` base class and `StrategyConfig` |
+| `robot_autonome/trajectories/strategy_classes/` | One file per trajectory strategy |
+| `robot_autonome/utils.py` | Core dataclasses, logging helpers |
+| `robot_autonome/config_manager.py` | Pydantic-validated YAML config loader |
 | `configs/config.yml` | Runtime config |
 
 ### Core Data Structures
 
-Defined in `src/utils.py`, all frozen dataclasses:
+Defined in `robot_autonome/utils.py`, all frozen dataclasses:
 
 ```python
 Position(x, y, direction)
@@ -171,7 +171,7 @@ Observation(robot_position, target_position)
 
 ### Logging
 
-Logging uses loguru, configured in `src/main.py`: `INFO` and above in `logs/latest.log`, `DEBUG` and above on stdout.
+Logging uses loguru, configured in `robot_autonome/main.py`: `INFO` and above in `logs/latest.log`, `DEBUG` and above on stdout.
 
 ### Configuration (`configs/config.yml`)
 

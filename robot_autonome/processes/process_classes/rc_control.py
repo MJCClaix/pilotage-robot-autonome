@@ -3,7 +3,7 @@ import time
 from typing import Optional, override
 
 from ..robot_process import RobotProcess, SharedResources, ProcessConfig
-from src.utils import AllCommandBuffers, ProcessNames, CommandBuffer, Command
+from robot_autonome.utils import AllCommandBuffers, ProcessNames, CommandBuffer, Command
 
 
 class RCControlProcess(RobotProcess):

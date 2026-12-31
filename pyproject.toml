@@ -21,9 +21,6 @@ dependencies = [
     "numpy>=2.5.5",
 ]
 
-[project.scripts]
-robot-autonome = "src.main:main"
-
 # uv : projet applicatif
 [tool.uv]
 package = false

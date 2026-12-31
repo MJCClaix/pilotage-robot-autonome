@@ -4,8 +4,8 @@ from typing import Literal, Optional, cast
 from loguru import logger
 from redis import StrictRedis
 
-from src.config_manager import Config
-from src.utils import ProcessNames, Position, Command
+from robot_autonome.config_manager import Config
+from robot_autonome.utils import ProcessNames, Position, Command
 
 
 class Driver(ABC):
