@@ -2,7 +2,6 @@ import time
 from math import sqrt, pi, atan2
 from typing import override
 
-from loguru import logger
 from numba import njit
 
 from src.utils import Position, AllCommandBuffers, CommandBuffer, CommandBufferItem
@@ -137,7 +136,7 @@ class TurnThenMoveStrategy(TrajectoryStrategy):
         ))
 
         if DEBUG:
-            logger.debug(
+            self.logger.debug(
                 f"""Stratégie {self.strategy_name}:
                    target position : {target_position.x} {target_position.y}
                    target distance : {target_distance}

@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 import time
 
+from loguru import logger
+
 from src.utils import Position, AllCommandBuffers
 from src.config_manager import MovementCoeffConfig
 
@@ -32,6 +34,7 @@ class TrajectoryStrategy(ABC):
         """
         self.config = config
         self.previous_time = time.time()
+        self.logger = logger.bind(cls=self.__class__.__name__)
 
     @abstractmethod
     def compute(

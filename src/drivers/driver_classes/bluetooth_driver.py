@@ -51,7 +51,6 @@ class BluetoothDriver(Driver):
             print(f"Erreur lors de la déconnexion BLE: {e}")
 
         # 3. Stoppe proprement la boucle asyncio
-        # noinspection PyTypeChecker
         self.loop.call_soon_threadsafe(self.loop.stop)
 
         # 4. Attend la fin du thread

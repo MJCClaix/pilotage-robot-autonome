@@ -6,7 +6,7 @@ from multiprocessing.synchronize import Lock as MpLock, Event as MpEvent
 from pathlib import Path
 from typing import Optional, cast
 
-from loguru import logger
+from loguru import logger, Logger
 
 from src.config_manager import Config
 from src.drivers import Driver
@@ -44,6 +44,14 @@ class RobotProcess(Process, ABC):
 
         self._config: Optional[Config] = None
         self._driver: Optional[Driver] = None
+
+        self._logger: Optional[Logger] = None
+
+    @property
+    def logger(self) -> Logger:
+        if self._logger is None:
+            self._logger = logger.bind(cls=self.__class__.__name__)
+        return cast(Logger, self._logger)
 
     @property
     def shared(self) -> SharedResources:

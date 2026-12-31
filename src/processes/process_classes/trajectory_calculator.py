@@ -1,8 +1,6 @@
 import time
 from typing import cast, Optional, override
 
-from loguru import logger
-
 from src.trajectories import TrajectoryStrategy, StrategyConfig
 from src.utils import LoggerUtils
 from src.utils import Position, ProcessNames, AllCommandBuffers
@@ -51,7 +49,7 @@ class TrajectoryCalculatorProcess(RobotProcess):
                 rc_control_dt=self.config.others.rc_control_dt,
             )
             self._strategy = self._strategy_class(strategy_config)
-            logger.info(f"Stratégie de trajectoire initialisée : {cast(TrajectoryStrategy, self._strategy).strategy_name}")
+            self.logger.info(f"Stratégie de trajectoire initialisée : {cast(TrajectoryStrategy, self._strategy).strategy_name}")
 
         return cast(TrajectoryStrategy, self._strategy)
 
@@ -85,7 +83,7 @@ class TrajectoryCalculatorProcess(RobotProcess):
             try:
                 self.robot_position = self.driver.get_robot_position()
             except ValueError as e:
-                logger.error(LoggerUtils.format_traceback(e))
+                self.logger.error(LoggerUtils.format_traceback(e))
                 continue
 
             command_buffers = self._planify_trajectory(target_position)

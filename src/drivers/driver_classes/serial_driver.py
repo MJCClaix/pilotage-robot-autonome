@@ -1,5 +1,4 @@
 import serial
-from loguru import logger
 from serial import Serial
 from typing import Literal, override
 
@@ -16,7 +15,7 @@ class SerialDriver(Driver):
         super().__init__(config, process_name)
 
         if process_name == ProcessNames.RC_CONTROL:
-            logger.info("Initialisation du bus série...")
+            self.logger.info("Initialisation du bus série...")
             self.serial_bus = Serial(
                 port=config.protocols.serial.port_name,
                 baudrate=config.protocols.serial.baud_rate,
@@ -25,7 +24,7 @@ class SerialDriver(Driver):
                 bytesize=serial.EIGHTBITS,
                 timeout=config.protocols.serial.timeout,
             )
-            logger.info("Bus série initialisé.")
+            self.logger.info("Bus série initialisé.")
 
     @override
     def _send_command(self, command: Command) -> bool:

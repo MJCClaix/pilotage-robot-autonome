@@ -2,8 +2,6 @@ import copy
 import time
 from typing import Optional, override
 
-from loguru import logger
-
 from ..robot_process import RobotProcess, SharedResources, ProcessConfig
 from src.utils import AllCommandBuffers, ProcessNames, CommandBuffer, Command
 

@@ -1,7 +1,6 @@
 import time
 from typing import override
 
-from loguru import logger
 from numba import njit
 
 from src.utils import Position, AllCommandBuffers, CommandBuffer, CommandBufferItem
@@ -115,7 +114,7 @@ class ForwardAndTranslate(TrajectoryStrategy):
         ))
 
         if DEBUG:
-            logger.debug(
+            self.logger.debug(
                 f"""Stratégie {self.strategy_name}:
                    target position : {target_position.x} {target_position.y}
                    distance X     : {abs_dx}
